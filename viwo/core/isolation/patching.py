@@ -102,17 +102,25 @@ def patch(rt, session, where: Path, opt: dict, log) -> dict:
         lines = journal.read_text(encoding="utf-8").splitlines()[before:]
         report["reverts"] = _hold(target, [json.loads(line) for line in lines], hold, log)
     if view and report["written"] and str(head.get("snapshot", "")).startswith(SNAPSHOT):
-        head.update(_exited(session, view, head["snapshot"], log))
+        head.update(_exited(session, view, (head["snapshot"], journal), log))
     return {**head, **report}
 
 
-def _exited(session, view: dict, snapshot: str, log) -> dict:
+def _exited(session, view: dict, back_to: tuple[str, Path], log) -> dict:
     """The program is gone once patched (a check that exits): the guest goes back to the
-    snapshot taken just before, so the session goes on and nothing is lost but the try."""
+    snapshot taken just before, so the session goes on and nothing is lost but the try; the
+    edits that snapshot took back leave the journal."""
     if guest.present(session, view):
         return {}
+    snapshot, journal = back_to
     back = session.rollback(snapshot)
     log(f"{guest.main(view)} exited after the patch; the guest is back at {snapshot}"
         if back.ok else f"{guest.main(view)} exited after the patch; rollback failed: "
         f"{back.error}", "warn" if back.ok else "error")  # fmt: skip
-    return {"exited": True, "rolled_back": snapshot if back.ok else ""}
+    if not back.ok:
+        return {"exited": True, "rolled_back": ""}
+    return {
+        "exited": True,
+        "rolled_back": snapshot,
+        "journal": live.reconcile(session, journal, log),
+    }

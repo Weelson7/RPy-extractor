@@ -4,6 +4,27 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.41.2 (2026-12-02)
+The UI findings and the isolation re-check (`todo.md` A4, A4b).
+- **Narrow windows** (SQC-UI-02): at 1024 px no view, rail or table scrolls sideways and no label
+  is cut. The arm switch shows S, D, P under 1200 px with the names as tooltips, equal two-column
+  forms go one column, a table wider than its column scrolls inside its box, and PICK and SWITCH
+  in the top bar stay whole (they were cut at 1280 too). The browser smoke test now walks every
+  view at 1024 px as well.
+- **The running-job chip opens the running job** (SQC-UI-09, SQC-DYN-11): entering JOBS shows the
+  job that runs, with CANCEL JOB; a job picked by hand stays picked while the list refreshes.
+- **The arm homes say what ships** (SQC-UI-16): DYNAMIC lists the hook script and network
+  inspection as shipped, PATCHING lists isolation; nothing reads PLANNED.
+- **Isolation: a rollback tidies the journal.** A `rollback` (asked for, or the automatic one
+  after a patched program exits) removes from the journal the edits the snapshot took back and
+  says so (`journal: {kept, dropped, unread}`, JOURNAL in RUNTIME), so `undo` reports only what
+  is still ViWo's to put back. The one-shot `viwo isolate EXE` says the guest is up for that
+  command only. The START button was re-checked: it sends the tier, memory, CPUs and every switch.
+- `sqc/22-isolation.md` rewritten for the three tiers as they are (18 checks) and run here.
+- `viwo slots` shows a tool's version number, not the first line of its output; the `viwo
+  workbook` table is as wide as its longest id; a patch preview covers the whole instruction an
+  edit cuts into, so a short edit over a longer instruction shows what the CPU now reads.
+
 ## 1.41.1 (2026-12-02)
 Docs, release and the smaller findings (`todo.md` A5, A6, B).
 - **The release notes carry the version** (SQC-REL-04): `tools/version.py` bumps the heading of

@@ -117,7 +117,13 @@ class PreflightTests(unittest.TestCase):
                     self.assertEqual(preflight._version(rt, tool), "")
                 answer = SimpleNamespace(stdout="", stderr="tool 1.2\nmore")
                 with mock.patch.object(rt.os.process, "run", return_value=answer):
-                    self.assertEqual(preflight._version(rt, tool), "tool 1.2")
+                    self.assertEqual(preflight._version(rt, tool), "1.2")  # the number alone
+                wordy = SimpleNamespace(stdout="7-Zip 26.05 (x64) : Copyright", stderr="")
+                with mock.patch.object(rt.os.process, "run", return_value=wordy):
+                    self.assertEqual(preflight._version(rt, tool), "26.05")
+                bare = SimpleNamespace(stdout="a tool with no number", stderr="")
+                with mock.patch.object(rt.os.process, "run", return_value=bare):
+                    self.assertEqual(preflight._version(rt, tool), "a tool with no number")
             with mock.patch.object(thirdparty, "installed_version", return_value="9.9"):
                 self.assertEqual(preflight._version(rt, tool), "9.9")  # the pin, not a run
 

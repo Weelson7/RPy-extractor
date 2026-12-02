@@ -64,11 +64,11 @@ export const kv = (label, value, ...extras) => h("div", { class: "kv" }, h("span
 /** Plain list (ol | ul) of nodes. */
 export const list = (items, { ordered = false, kind = "" } = {}) => h(ordered ? "ol" : "ul", { class: "list", "data-kind": kind || null }, items.map((x) => h("li", {}, x)));
 
-/** Segmented control: options = [[value, label]], value = current, pick(value). */
+/** Segmented control: options = [[value, label, attrs?]], value = current, pick(value). */
 export function seg(options, value, pick, extra = {}) {
   const root = h("div", { class: "seg", role: "group", ...extra });
   const paint = (cur) => root.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === cur)));
-  fill(root, options.map(([v, label]) => h("button", { type: "button", "data-value": v, onclick: () => { pick(v); paint(v); } }, label)));
+  fill(root, options.map(([v, label, attrs]) => h("button", { type: "button", "data-value": v, ...attrs, onclick: () => { pick(v); paint(v); } }, label)));
   paint(value);
   root.set = paint;
   return root;

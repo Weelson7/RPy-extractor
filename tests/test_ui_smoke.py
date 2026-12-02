@@ -134,6 +134,19 @@ class UiSmokeTests(unittest.TestCase):
             codes = info.get("stepCodes")
             self.assertEqual(len(codes), len(set(codes)), f"{view} repeats a code: {codes}")
 
+    def test_a_1024_window_scrolls_nothing_sideways_and_cuts_no_label(self) -> None:
+        narrow = self.report["narrow"]
+        self.assertEqual(set(narrow), set(self.report["checks"]["views"]))
+        for view, info in narrow.items():
+            self.assertLessEqual(info["main"], 0, f"{view}: main scrolls sideways at 1024")
+            self.assertLessEqual(info["rail"], 0, f"{view}: the rail scrolls sideways at 1024")
+            self.assertEqual(info["cut"], [], f"{view}: labels cut at 1024")
+        arms = self.report["checks"]["armsNarrow"]  # the 64 px rail: the code letter, name as tip
+        self.assertEqual([a["shown"] for a in arms], ["S", "D", "P"], arms)
+        self.assertTrue(all(a["nameHidden"] and a["title"] for a in arms), arms)
+        for width, info in self.report["checks"]["plainShell"].items():  # the other theme too
+            self.assertEqual((info["rail"], info["cut"]), (0, []), f"plain at {width}: {info}")
+
     def test_merger_lists_a_file_alone_after_the_groups_and_it_can_be_ticked(self) -> None:
         m = self.report["checks"]["merger"]
         self.assertEqual(m["groupsOfOne"], 0, m)  # a file alone is not among the groups

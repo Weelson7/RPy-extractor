@@ -76,10 +76,15 @@ def _raise(outcome: Outcome, what: str):
     raise ViwoError(code, outcome.error or what)
 
 
-def start(rt, req: IsolateRequest, say=None):
+HELD = "Isolation session is up; `viwo isolate stop` (or closing the guest) ends it"
+ONE_SHOT = "Isolation session is up for this command only; it closes by itself when done"
+
+
+def start(rt, req: IsolateRequest, say=None, up: str = HELD):
     """Boot the target under a tier and leave it running. Returns (what to tell the user, the
     session): the caller that owns the guest process keeps the session to watch or stop it.
-    `.runtime/isolation/` never lands in a game the guard knows (doc 3.1)."""
+    `up` is the line said once it runs. `.runtime/isolation/` never lands in a game the guard
+    knows (doc 3.1)."""
     outside_games(req.workspace, "workspace")
     if (running := _rejoin(rt, req.workspace, say, missing_ok=True)) is not None:
         running[0].release()
@@ -100,14 +105,14 @@ def start(rt, req: IsolateRequest, say=None):
     _record(req.workspace).parent.mkdir(parents=True, exist_ok=True)
     _record(req.workspace).write_text(json.dumps(record, indent=1), encoding="utf-8")
     session.release()
-    ctx.log("Isolation session is up; `viwo isolate stop` (or closing the guest) ends it", "info")
+    ctx.log(up, "info")
     return {"started": True, **record}, session
 
 
 def drive(rt, req: IsolateRequest, patchset: Path | None = None, base: int = 0, say=None) -> dict:
     """The one-shot form: start the target under a tier, apply a patch set live (when given),
     then close. With no set it starts and closes (a readiness probe of the whole tier)."""
-    _, session = start(rt, req, say)
+    _, session = start(rt, req, say, ONE_SHOT)
     try:
         head = {"tier": session_tier(req.workspace), "exe": str(req.exe or "")}
         if patchset is None:
@@ -223,8 +228,12 @@ def act(rt, workspace: Path, action: str, say=None, **opt) -> dict:
 def _run(rt, session, workspace: Path, action: str, opt: dict) -> dict:
     if action in ("pause", "resume"):
         session.suspend() if action == "pause" else session.resume()
-    if action in ("snapshot", "rollback"):
+    if action == "snapshot":
         return _named(session, opt, action)
+    if action == "rollback":  # edits the snapshot took back leave the journal
+        done = _named(session, opt, action)
+        journal = folder(workspace) / "journal.jsonl"
+        return {**done, "journal": live.reconcile(session, journal, _say(rt, workspace, opt))}
     if action == "locate":
         want = str(opt.get("target") or "")
         return guest.locate(rt, session, folder(workspace), want, _say(rt, workspace, opt))

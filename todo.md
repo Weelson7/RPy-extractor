@@ -69,22 +69,22 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   8 s trace answered `events: 0` with no warning; the three jobs write no log line at all.
 
 ### A4. UI
-- [ ] **SQC-UI-09 / SQC-DYN-11 — the job chip opens the wrong job.** The running job's chip
+- [x] (1.41.2) **SQC-UI-09 / SQC-DYN-11 — the job chip opens the wrong job.** The running job's chip
   opens JOBS on the job that was latest when the page loaded, with CANCEL JOB hidden
   (`views/jobs.js` 47 picks the latest only when nothing is selected).
-- [ ] **SQC-UI-02 — at 1024 px.** SETTINGS scrolls sideways; the arm switch in the 64 px rail
+- [x] (1.41.2) **SQC-UI-02 — at 1024 px.** SETTINGS scrolls sideways; the arm switch in the 64 px rail
   clips its labels (`DYNAMI`, `PATCHIN`).
-- [ ] **SQC-UI-16 — the home pages are out of date.** DYNAMIC HOME lists hooks and network as
+- [x] (1.41.2) **SQC-UI-16 — the home pages are out of date.** DYNAMIC HOME lists hooks and network as
   PLANNED though `viwo hook` and mitmproxy ship; PATCHING HOME has no isolation row
   (`views/home.js` 28-34).
 
 ### A4b. Isolation, as seen on v1.36.0 (check against the isolation work committed since)
-- [ ] RUNTIME > ISOLATION PATCHER START sent no tier, memory, CPUs or headless and always asked
+- [x] (1.41.2) RUNTIME > ISOLATION PATCHER START sent no tier, memory, CPUs or headless and always asked
   for a snapshot, so with VirtualBox installed it would start a VirtualBox VM, 4096 MB, with a
   window (`views/runtime.js` 106; `core/isolation/session.py` 56-58 picks the first ready tier).
-- [ ] The journal was not reconciled after `rollback`: an entry survived `stop` and the next
+- [x] (1.41.2) The journal was not reconciled after `rollback`: an entry survived `stop` and the next
   session's `undo` reported `restored: 2, edits: 2`, one from the old session.
-- [ ] The one-shot `viwo isolate EXE` printed `Isolation session is up; viwo isolate stop ...
+- [x] (1.41.2) The one-shot `viwo isolate EXE` printed `Isolation session is up; viwo isolate stop ...
   ends it` though it closes the guest by itself (`session.py` 94).
 
 ### A5. Docs and release
@@ -103,17 +103,17 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   instead of `needs_key` (`plugins/wolfrpg/wolf.py` 61).
 - [x] (1.41.1) The fake GodotPckTool and repak of `tests/test_godot.py` / `tests/test_unreal.py` fail on
   the packers' arguments (`'--output' is not in list`).
-- [ ] Console: a trailing `Time: 1 s: ` with nothing after it; a refused repack target still
+- [x] (1.41.2) Console: a trailing `Time: 1 s: ` with nothing after it; a refused repack target still
   prints `Copying the game to <target>` first; a line break before `; used ffmpeg-decode`; the
   slots VERSION column shows raw probe output for `[tools]`-located tools; XP and VX Ace runs warn
   `rpgmv-builtin exported nothing`.
 
 ### A7. The SQC rebuild itself
-- [ ] Wording seen on the way: attach-off says `runtime capture is off` where dump says `the
+- [x] (1.41.2) Wording seen on the way: attach-off says `runtime capture is off` where dump says `the
   dynamic arm is off`; attach asks `confirm before capturing`; `Collected 4100 file(s)` has no
   thousands separator; the `viwo workbook` table misaligns on the mitmproxy id; an `asm: nop`
   over a 10-byte `mov` shows only `nop` in the new disassembly.
-- [ ] `22-isolation.md` covers v1.36.0 only; revise for the isolation work committed since.
+- [x] (1.41.2) `22-isolation.md` covers v1.36.0 only; revise for the isolation work committed since.
 - [ ] `Test-games/` holds only Freedoom and Chocolate Doom; Burning Snow and the Godot "MAD
   game" are gone (no recorded source), so the checks that need them are NOT RUN.
 
@@ -150,3 +150,49 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
 ### Not gaps
 Sharing patches and community scripts tie to the **indexes repo, which is owner/GitHub-blocked**
 -> **[Skip]** until it exists.
+
+## D. Found while fixing section A (2026-12-02)
+
+### Isolation (SQC-ISO, on 1.40.2)
+- [ ] **A VirtualBox rollback orphans the VM when `viwo isolate start` holds the session**
+  (SQC-ISO-10): the holder takes the power-off for the guest ending and forgets the session; a
+  `stop` racing the holder crashed it with a PermissionError. In progress.
+- [ ] **A QEMU start fails now and then with `busy` and leaves its QEMU running** (SQC-ISO-11,
+  -18): the QMP greeting can take longer than the client waits (UEFI on TCG). In progress.
+- [ ] **A VirtualBox guest in real mode cannot be patched** (SQC-ISO-10): the gdb stub's
+  registers are unreadable there (`vbox_session._cpu`); long-mode guests work.
+- [ ] Small: `restore` with nothing kept answers `restored: []` without a reason; the UI's DUMP
+  PROGRAM error is titled "PROGRAM FAILED"; the `not_found` box's hint speaks of a missing file
+  for "no session runs"; the API route drops the session's log lines.
+
+### Behaviour to decide (owner)
+- [ ] **A workspace or patched copy anywhere inside a Steam library is refused** (the guard knows
+  libraries, not games): a copy beside a Steam game in `steamapps\common` no longer works with a
+  game path either (1.40.2 made both cases alike). Narrow it to "inside a Steam game"?
+- [ ] **A changed file an action acts on refuses the whole cleanup plan; a changed basis holds
+  back only that action.** Make the first per-action too?
+- [ ] **CLEANUP undo after its original left the trash**: when a "replace" cleanup's original is
+  deleted from the trash, a later UNDO still removes the copy it made, so neither file is left.
+
+### Defects
+- [ ] `viwo-data\games.json` collects the temp folders of test runs (a test or tool boots against
+  the real register); with the stricter guard such stale entries matter more.
+- [ ] The server stalls during a carving extraction: `GET /api/jobs` took 4.7 to 9.2 s per call
+  on the zip-bomb fixture, so JOBS froze and a cancel came too late. (Also a profiling item.)
+- [ ] The v1 routes answer `busy` with HTTP 200; doc 12.3 says 409.
+- [ ] CLI `analyze` into a folder with the user's own files writes `.analysis/` there; the server
+  refuses it.
+- [ ] A relative `keystore` path in `[options.android]` resolves from the current folder, not the
+  ini's, unlike `[tools]`.
+- [ ] `core.convert` does not notice an extraction that decoded the file between plan and apply.
+- [ ] The server's own folders (`[server] workspace`, `merged`, `logs`, `temp`) are created at
+  startup without the game-folder guard.
+- [ ] A real Defold bundle whose encrypted resources are all stored uncompressed has nothing to
+  verify a key against; such resources are refused by name.
+- [ ] Console: RPG Maker XP and VX Ace runs warn `rpgmv-builtin exported nothing`.
+- [ ] `SQC-SAFE-07`'s 1 GB kill by hand and the UI halves of several checks are not re-run.
+
+## E. Last (owner, 2026-12-02)
+- [ ] **Profile ViWo itself and optimise all operations**: measure time and memory per operation
+  (boot, detection, survey, extraction stages, decode, repack, search, API routes, UI load) on the
+  fixtures and the real game here, optimise where the time goes, report before and after.

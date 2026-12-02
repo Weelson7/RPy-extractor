@@ -39,11 +39,15 @@ function renderDetailEmpty() {
   el.cancel.hidden = true;
 }
 
-async function refresh() {
+/** `entering`: the view was just opened (the job chip leads here), so a running job is the one
+ * shown, whatever was selected before; a refresh while the view stays open keeps the selection. */
+async function refresh(entering = false) {
   if (S.busy) return;
   S.busy = true;
   try {
     S.list = (await api.jobs()).slice().reverse();
+    const live = entering && S.list.find((j) => j.state === "running" || j.state === "queued");
+    if (live && live.id !== S.sel) return pick(live.id);
     if (!S.sel && S.list.length) return pick(S.list[0].id); // the latest job opens by itself
     renderList();
     if (S.sel) await refreshDetail();
@@ -116,7 +120,7 @@ async function cancel() {
 }
 
 function show() {
-  refresh();
+  refresh(true);
   clearInterval(S.timer);
   S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 2000);
 }

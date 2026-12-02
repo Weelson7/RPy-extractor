@@ -62,10 +62,8 @@ def slots_check(data: dict) -> str:
     for c in data.get("checks", []):
         state = "ok" if c["ok"] else f"FAIL: {c['reason']}"
         lines.append(f"{c['slot']:<24} {c['backend']:<22} {c['role']:<6} {state}")
-    lines.append("")
-    lines.append(
-        f"{len(data.get('checks', []))} backend(s) checked, {len(data.get('failed', []))} failed"
-    )
+    checked, failed = len(data.get("checks", [])), len(data.get("failed", []))
+    lines += ["", f"{checked} backend(s) checked, {failed} failed"]
     return "\n".join(lines)
 
 
@@ -185,10 +183,12 @@ def _indent(text: str) -> str:
 def workbook(data: dict) -> str:
     """The list (id, tool, steps, title), or one workbook's steps to follow in the tool."""
     if "workbook" not in data:
-        rows = [f"{'ID':<28} {'TOOL':<12} STEPS  TITLE"]
+        books = data["workbooks"]  # the columns are as wide as their longest id and tool
+        wide, tool = (max([w, *(len(b[k]) for b in books)]) for k, w in (("id", 28), ("tool", 12)))
+        rows = [f"{'ID':<{wide}} {'TOOL':<{tool}} STEPS  TITLE"]
         for b in data["workbooks"]:
-            mine = " (yours)" if b["source"] == "yours" else ""
-            rows.append(f"{b['id']:<28} {b['tool']:<12} {len(b['steps']):>5}  {b['title']}{mine}")
+            head = f"{b['id']:<{wide}} {b['tool']:<{tool}} {len(b['steps']):>5}"
+            rows.append(f"{head}  {b['title']}{' (yours)' if b['source'] == 'yours' else ''}")
         return "\n".join(rows)
     b = data["workbook"]
     lines = [f"{b['title']} ({b['tool']})", textwrap.fill(b["summary"], 99)]

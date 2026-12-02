@@ -2,7 +2,8 @@
 program that restarted is located again and one that is gone is said (with the vm_detected
 hint); pages not in RAM yet are waited for and the wait is said; bytes the program puts back are
 written again while held, each revert counted; a module other processes map too is said; a
-whole-guest snapshot is taken first when asked. Properties over a fake physical memory."""
+whole-guest snapshot is taken first when asked; a rollback leaves only the edits still in place
+in the journal. Properties over a fake physical memory."""
 
 from __future__ import annotations
 
@@ -12,10 +13,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.helpers import runtime
+from tests.test_isolation_bridge import TWO, DictBackend, DictSession, make_pe
 from tests.test_isolation_guest import P, PhysSession, x64_space
 from viwo.contracts.errors import ViwoError
 from viwo.contracts.types import Outcome, OutcomeKind
 from viwo.core.isolation import guest, patching
+from viwo.core.isolation import session as sessions
 
 
 def _view(base: int = 0x40000000, shared: int = 0) -> dict:
@@ -133,12 +137,37 @@ class PatchingTests(unittest.TestCase):
             return {"written": True, "results": []}
 
         opt = {"exe": self.where / "Game.exe", "patchset": self.where / "s.json", "snapshot": True}
+        entry = {"addr": 0x40001000, "old": b"OLD".hex(), "new": b"NEW".hex(), "dtb": 0x1000}
+        journal = self.where / "journal.jsonl"  # the edit just written, which the rollback undid
+        journal.write_text(json.dumps({**entry, "mode": "x64"}) + "\n", encoding="utf-8")
+        self.mem.write(0x9000, b"OLD")
         with mock.patch.object(patching.patchsets, "load", return_value={"patches": []}), \
                 mock.patch.object(patching.live, "apply_live", exits):  # fmt: skip
             report = patching.patch(None, self.session, self.where, opt, self._log)
         self.assertTrue(report["exited"])
         self.assertEqual(rolled, [report["snapshot"]])
         self.assertEqual(report["rolled_back"], report["snapshot"])
+        self.assertEqual(report["journal"], {"kept": 0, "dropped": 1, "unread": 0})
+        self.assertFalse(journal.exists())  # undo has nothing of the old try left to report
+
+    def test_after_a_rollback_the_journal_keeps_only_edits_still_in_place(self) -> None:
+        view = guest.ProcessView(self.session, _view())
+        journal = self.where / "journal.jsonl"
+        here = {"addr": 0x40001000, "old": b"OLD".hex(), "new": b"NEW".hex(), **view.tag()}
+        gone = {**here, "addr": 0x40001010}  # rolled back: its bytes are the old ones again
+        unread = {**here, "addr": 0x40002000}  # not resident now: cannot tell, so it stays
+        self.mem.write(0x9000, b"NEW")
+        self.mem.write(0x9010, b"OLD")
+        lines = "".join(json.dumps(e) + "\n" for e in (here, gone, unread))
+        journal.write_text(lines, encoding="utf-8")
+        said = patching.live.reconcile(self.session, journal, self._log)
+        self.assertEqual(said, {"kept": 2, "dropped": 1, "unread": 1})
+        kept = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([e["addr"] for e in kept], [0x40001000, 0x40002000])
+        self.assertTrue(any(lvl == "warn" and "the snapshot took back" in m
+                            for lvl, m in self.lines))  # fmt: skip
+        self.assertEqual(patching.live.reconcile(self.session, self.where / "no", self._log),
+                         {"kept": 0, "dropped": 0, "unread": 0})  # fmt: skip
 
     def test_undo_only_puts_back_what_is_still_its_own(self) -> None:
         view = guest.ProcessView(self.session, _view())
@@ -170,6 +199,60 @@ class PatchingTests(unittest.TestCase):
         self.assertFalse(wall.blocked, wall.detail)
         self.assertEqual((log[0]["dtb"], log[0]["old"]), (0x1000, b"OLD".hex()))  # undo finds it
         self.assertIs(guest.pinned(guest.ProcessView(self.session, _view())).inner, self.session)
+
+
+class SnapSession(DictSession):
+    """A live target whose snapshots hold its memory and whose rollback puts it back."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.saved: dict[str, dict] = {}
+
+    def snapshot(self, name: str) -> Outcome:
+        self.saved[name] = dict(self.store)
+        return Outcome(OutcomeKind.OK)
+
+    def rollback(self, name: str) -> Outcome:
+        self.store = dict(self.saved[name])
+        return Outcome(OutcomeKind.OK)
+
+
+class SnapBackend(DictBackend):
+    def start(self, target, ctx, *, snapshot: bool = False):
+        self.session, self.target = SnapSession(), target
+        return self.session
+
+
+class RollbackJournalTests(unittest.TestCase):
+    """SQC-ISO-04: `rollback` reconciles the journal, so `undo` afterwards reports only what
+    is still ViWo's to put back, and the journal empties."""
+
+    def test_rollback_drops_the_edits_the_snapshot_took_back(self) -> None:
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "game").mkdir()
+        (root / "rt").mkdir()
+        make_pe(root / "game" / "Game.exe")
+        rt = runtime(root / "rt", "[plugins]\ngeneric = on\n")
+        rt.backends["dict"] = SnapBackend()
+        ws, sets = root / "ws", []
+        for i, patch in enumerate(TWO["patches"]):
+            sets.append(root / f"{i}.patch.json")
+            sets[-1].write_text(json.dumps({"schema": 1, "patches": [patch]}), encoding="utf-8")
+        _, session = sessions.start(rt, sessions.IsolateRequest(ws, tier="dict"))
+        exe, said = root / "game" / "Game.exe", []
+        with mock.patch.object(patching.live, "SETTLE", 0.01):
+            sessions.act(rt, ws, "patch", exe=exe, patchset=sets[0])  # before the snapshot
+            sessions.act(rt, ws, "snapshot", name="s1")
+            sessions.act(rt, ws, "patch", exe=exe, patchset=sets[1])  # after it
+        back = sessions.act(rt, ws, "rollback", say=lambda e: said.append(e.message), name="s1")
+        self.assertEqual(back["journal"], {"kept": 1, "dropped": 1, "unread": 0})
+        self.assertTrue(any("the snapshot took back" in line for line in said), said)
+        undone = sessions.act(rt, ws, "undo")
+        self.assertEqual((undone["restored"], undone["edits"]), (1, 1))
+        self.assertFalse((sessions.folder(ws) / "journal.jsonl").exists())
+        self.assertEqual(session.read_mem(0x140001010, 3), bytes(3))  # every byte as it was
 
 
 if __name__ == "__main__":

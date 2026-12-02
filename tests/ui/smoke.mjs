@@ -59,11 +59,18 @@ const tight = (view) => evaluate(`(() => { const sel = (q) => [...document.query
   return out; })()`);
 /** The codes of a view's step rows: each shown once (an arm home names a tab once). */
 const stepCodes = (view) => evaluate(`[...document.querySelectorAll('#view-${view} .path-steps > li > b.mono')].map((b) => b.textContent).filter((t) => t !== '—')`);
+/** What a narrow window must not do (SQC-UI-02): scroll main or the rail sideways, or cut a label of
+ * the arm switch, the strip, the top bar or a badge (its text wider than its box). */
+const narrow = () => evaluate(`(() => { const side = (e) => e.scrollWidth - e.clientWidth;
+  const cut = [...document.querySelectorAll('.topbar :is(.chip, .ws-path, .ws-edit), #arms button, main .badge, main .btn')]
+    .filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim());
+  return { main: side(document.querySelector('main')), rail: side(document.querySelector('.rail')), cut }; })()`);
+const size = (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 
 await send("Runtime.enable");
 await send("Log.enable");
 await send("Page.enable");
-await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+await size(1440, 900);
 
 step = "landing";
 await send("Page.navigate", { url: `${APP}/` });
@@ -98,6 +105,20 @@ for (const v of VIEWS) {
   await shot(`view-${v}`);
 }
 
+// a 1024 px window: the rail shows codes, forms go one column, nothing scrolls sideways or is cut
+await size(1024, 768);
+report.narrow = {};
+for (const v of VIEWS) {
+  step = `narrow:${v}`;
+  await evaluate(`location.hash = '#${v}'`);
+  await sleep(700);
+  report.narrow[v] = await narrow();
+}
+report.checks.armsNarrow = await evaluate(`[...document.querySelectorAll('#arms button')].map((b) => { const c = b.querySelector('.arm-code'), n = b.querySelector('.arm-name');
+  return { shown: c && c.getClientRects().length ? c.textContent : '', nameHidden: Boolean(n) && n.getBoundingClientRect().width <= 1, title: b.title }; })`);
+await shot("narrow-1024");
+await size(1440, 900);
+
 // toast position: top right, under the top bar (never over an action bar)
 step = "toast";
 await evaluate("import('./js/ui.js').then((m) => { m.toast('smoke toast', 'ok'); return true; })");
@@ -122,6 +143,10 @@ await sleep(400);
 const after = await evaluate("({ theme: document.documentElement.dataset.theme, href: document.querySelector('#theme-link').getAttribute('href') })");
 report.checks.theme = { before, after };
 await shot("theme-plain");
+report.checks.plainShell = { 1440: await narrow() }; // the other theme's fonts fit the same boxes
+await size(1024, 768); await sleep(300);
+report.checks.plainShell[1024] = await narrow();
+await size(1440, 900); await sleep(300);
 await evaluate("(() => { const b = [...document.querySelectorAll('#view-settings [data-role=\"theme\"] button')].find((x) => x.dataset.value === 'wormhole'); if (b) b.click(); return Boolean(b); })()");
 await sleep(300);
 

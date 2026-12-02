@@ -122,5 +122,7 @@ function show(res) {
   const flat = { ...res, ...(res.located || {}) };
   const shown = Object.entries(flat).filter(([k, v]) => k !== "success" && v !== null && typeof v !== "object");
   const results = (res.results || []).map((r) => kv(String(r.name || r.id || r.offset), `${r.status}${r.written ? " · written" : ""}${r.detail ? ` · ${r.detail}` : ""}`));
-  fill(el.out, shown.map(([k, v]) => kv(k.toUpperCase(), h("span", { class: "mono" }, String(v)))), results, (res.files || []).length ? h("p", { class: "note mono" }, res.files.join(", ")) : null);
+  const j = res.journal; // after a rollback: the edits the snapshot took back left the journal
+  const journal = j ? kv("JOURNAL", h("span", { class: "mono" }, `${j.dropped} taken back by the snapshot · ${j.kept} kept for UNDO${j.unread ? ` (${j.unread} unreadable now)` : ""}`)) : null;
+  fill(el.out, shown.map(([k, v]) => kv(k.toUpperCase(), h("span", { class: "mono" }, String(v)))), journal, results, (res.files || []).length ? h("p", { class: "note mono" }, res.files.join(", ")) : null);
 }

@@ -15,7 +15,7 @@ DevTools protocol, driven by `tests/ui/smoke.mjs`).
 | `ui/feedback.js` | `errorBox` (+ the `ERRORS` table), `toast`, `toastErr`, `modal`, `confirmBox`, `promptBox`, `browseBtn`, `openBtn` |
 | `ui/log.js` | `logLine`, `logView`, `lineLevel` |
 | `ui.js` | the same surface, re-exported (views import `../ui.js`) |
-| `registry.js` | views and panels as contributions (below); `ARMS`, `armViews(arm)` |
+| `registry.js` | views and panels as contributions (below); `ARMS`, `armViews(arm)`, `armCode(arm)` |
 | `game.js` | the shared game selector: `currentGame`, `setGame`, `pickGame`, `gameField`, `followGame` |
 | `views/home.js` | the three arm homes: each arm's end-to-end path, every step SHIPPED or ROADMAP; the steps one tab runs share its row (the tab's title, one line per step), so a code is shown once per home and names one view |
 | `theme.js` | `THEMES`, `setTheme`, `currentTheme` |
@@ -50,6 +50,20 @@ Rules for views (the lint fails otherwise):
   motion). The active theme is `<html data-theme>` and the `#theme-link` stylesheet; the user
   picks it in SETTINGS > APPEARANCE (a browser preference, `pref("theme")`, not an ini key).
 
+Window widths (`base.css` media rules; the suite checks 1920, 1440, 1280 and 1024 px, SQC-UI-01
+and -02):
+
+- Under 1500 px the strip drops its tab numbers and the GAME and WORKSPACE labels; the game and
+  workspace paths shorten first (a grid whose path track has no minimum), so PICK and SWITCH are
+  never cut.
+- Under 1200 px the rail is 64 px: it shows the current arm's tab codes, and the arm switch the
+  letter of its codes (`S`, `D`, `P`, `armCode(arm)` in `registry.js`); the names are tooltips
+  and what a screen reader says. The equal two-column grids (`.grid2`) become one column; the
+  list + detail layouts (JOBS, WORKBOOKS, RUNBOOKS, CLEANUP, MERGER, SORT) keep two narrower
+  columns; an arm home's step row keeps its OPEN beside the name.
+- At any width the arm names never clip (a name that does not fit wraps to a second row), and a
+  table wider than its column scrolls inside the box that holds it, never main or the page.
+
 To write a theme: copy `themes/plain.css`, change the `:root` tokens first (that alone restyles
 everything with `skin.css`), then override component skins (`.panel`, `.btn`,
 `.badge[data-kind="ok"]`...). Keep layout out of it; the lint test checks every file under
@@ -68,7 +82,9 @@ that arm's home (`#static`, `#dynamic`, `#patching`); the arm switch sits above 
 views (SYSTEM, WORKBOOKS, RUNBOOKS, SETTINGS) sit in the strip of the top bar with the job chip,
 the shared GAME selector and the WORKSPACE; opening one keeps the arm you were in. JOBS has no
 chip of its own: the job chip (RUNNING or JOB IDLE) opens it (`strip: false` in its
-registration; its panels carry its `tag`, JOB). WORKBOOKS (doc
+registration; its panels carry its `tag`, JOB). Opening it shows the running job (the newest
+one) with CANCEL JOB, whatever was picked before; with none running, the job picked last or else
+the latest; its refresh every 2 s keeps a job picked by hand. WORKBOOKS (doc
 19.1) shows one step at a time and remembers the step reached per workbook (`pref("wb.<id>")`);
 the HOW TO buttons in ANALYSIS, RUNTIME and CAPTURE open it on one tool (`pref("wbTool")`,
 `howToBtn(tool)`), a runbook step on one workbook (`workbookBtn(id)`). RUNBOOKS (doc 19.2) runs
@@ -225,7 +241,10 @@ passwords) is a password input whose value stays in the page, never in a pref (d
   every theme.
 - `tests/test_ui_smoke.py` (L6): starts a server with a temp workspace and a synthetic game,
   drives a headless browser through `tests/ui/smoke.mjs`, and asserts zero console errors on
-  every view, no literal null text, the toast at the top right under the bar, the computed tab codes, the SYSTEM gap, the SETTINGS formats
+  every view, no literal null text, at 1024 px no view scrolling main or the rail sideways and no
+  label of the top bar, the arm switch, a badge or a button cut (the arm switch showing `S`, `D`,
+  `P` with the names as tooltips; the top bar and the arm switch in the plain theme too, at 1440
+  and 1024), the toast at the top right under the bar, the computed tab codes, the SYSTEM gap, the SETTINGS formats
   table width, the theme switch, detect percentages without zero padding, the visible "skipped"
   rail stage after an extraction, workspace-wide type counts in SORT, the cleanup scan as
   a visible job, and ASSETS' mod/overwrite choice (MOD first) and a plan with WRITE held

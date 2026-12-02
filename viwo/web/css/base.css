@@ -27,15 +27,19 @@ h2, h3, h4 { margin: 0; }
 .chips { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
 .chip { --c: 6px; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; flex: none; }
 .chip i { width: 6px; height: 6px; }
-.ws-path { position: relative; margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 120px; max-width: min(26%, 520px); height: 32px; padding: 0 4px 0 12px; overflow: hidden; cursor: pointer; }
+/* a grid whose path track has no minimum and overflow: clip (not a scroll container): the path
+   shortens to nothing before PICK / SWITCH is ever cut */
+.ws-path { position: relative; margin-left: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 120px; max-width: min(26%, 520px); height: 32px; padding: 0 4px 0 12px; overflow: clip; cursor: pointer; }
 .ws-edit { flex: none; padding: 3px 8px; }
 .ws-path .lbl { margin: 0; flex: none; }
 .ws-path .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .ws-path + .ws-path { margin-left: 0; }
 .strip, #status-chips { flex: none; } /* the game and workspace paths shorten first; chips never vanish */
 .arms { padding: 0 12px 14px; }
-.arms .seg { display: flex; }
-.arms .seg button { flex: 1 1 0; min-width: 0; padding: 6px 2px; }
+/* the arm names never clip: a name that does not fit in the rail wraps to a second row */
+.arms .seg { display: flex; flex-wrap: wrap; }
+.arms .seg button { position: relative; flex: 1 1 auto; padding: 6px 2px; }
+.arms .arm-code { display: none; }
 .path-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .path-steps > li { display: grid; grid-template-columns: 2.5em 9em minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .path-sub { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -98,7 +102,7 @@ main { grid-area: main; min-width: 0; overflow: auto; padding: 22px 28px 28px; s
 .input { height: 36px; min-width: 0; padding: 0 11px; border-radius: 0; }
 select.input { padding-right: 6px; }
 input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
-.seg { display: inline-flex; }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; } /* options that do not fit wrap, never past the panel */
 .seg button, .pick { cursor: pointer; }
 .seg button { padding: 6px 14px; }
 .seg.sm button { padding: 4px 10px; }
@@ -422,7 +426,7 @@ span.fpath { cursor: default; }
 .switch input:focus-visible + .sw { outline-offset: 2px; }
 .switch[data-state="locked"] { cursor: default; }
 .switch .sw-text { display: flex; flex-direction: column; min-width: 0; }
-.switch .badge { margin-left: auto; }
+.switch .badge { flex: none; margin-left: auto; } /* the text beside it wraps; the badge is never cut */
 #view-settings .kv { grid-template-columns: 140px minmax(0, 1fr) auto; }
 #view-settings .kv .input { min-width: 0; }
 .maint-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; align-items: center; }
@@ -440,16 +444,23 @@ main { padding: 18px 20px 24px; }
 .brand .word, .brand .sub, .rail-foot { display: none; }
 .arms { padding: 0 6px 10px; }
 .arms .seg { flex-direction: column; }
-.path-steps > li { grid-template-columns: 2.5em minmax(0, 1fr) auto; }
+/* the arm switch shows the letter of its tab codes (S, D, P); the name is the tooltip and what a
+   screen reader says */
+.arms .arm-code { display: inline; }
+.path-steps > li { grid-template-columns: 2.5em minmax(0, 1fr) auto; grid-auto-flow: row dense; }
 .path-steps > li > :nth-child(3) { grid-column: 2 / -1; }
 .mods { padding: 0 8px; }
 .mods a { justify-content: center; padding: 11px 0; }
-.mods a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mods a span, .arms .arm-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* forms go one column; list + detail layouts keep two narrower columns */
+.grid2, #view-extract .grid2 { grid-template-columns: minmax(0, 1fr); }
 .tool-grid, .jobs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 }
 /* ---------- post-1.0 fixes: system gap, slot tables, skipped stages ---------- */
 .view > .panel + .grid2, .view > .panel + .tool-grid, .view > .panel + .jobs-grid { margin-top: 18px; }
 .panel-b > .tbl { width: 100%; table-layout: auto; }
+/* a table wider than its column scrolls inside the box that holds it, never the page or main */
+:has(> .tbl) { overflow-x: auto; }
 .rail-stages .rail-note { display: block; }
 .rail-stages span.sr { display: none; }
 .bar { height: 4px; overflow: hidden; }
@@ -459,7 +470,7 @@ main { padding: 18px 20px 24px; }
 .wave i { height: var(--h, 3%); }
 .theme-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* a narrower window (the owner's, about 1430 px): the strip keeps its names, drops the numbers and the labels */
-@media (max-width: 1500px) { .topbar { gap: 10px; } .ws-path { min-width: 0; gap: 6px; padding-left: 8px; } .ws-path .lbl, .strip .chip .n { display: none; } }
+@media (max-width: 1500px) { .topbar { gap: 10px; } .ws-path { min-width: auto; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-left: 8px; } .ws-path .lbl, .strip .chip .n { display: none; } }
 #dock-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62vw; display: inline-block; vertical-align: bottom; }
 .toast { pointer-events: auto; }
 .toast .x { grid-column: 2; justify-self: end; }

@@ -216,7 +216,11 @@ byte moves. An edit at a raw address (nothing located) is pinned to vCPU 0's add
 that moment for its write, its readbacks and its journal entry. The journal keeps which address
 space each edit was written in, and `undo` puts bytes back only where they are still the ones it
 wrote (anything else is no longer ViWo's to overwrite); a session's start and stop clear the
-journal. An edit whose old bytes cannot be read is not written (it could never be undone). `dump --program` writes every module of the located process as files (Volatility's own
+journal, and a `rollback` (asked for, or the one after a program exited once patched) drops
+from it every edit whose bytes are no longer the ones written (the snapshot took it back), keeps
+the ones still in place for `undo`, keeps one it cannot read now, and says the counts (`journal:
+{kept, dropped, unread}`; RUNTIME shows it as JOURNAL). An edit whose old bytes cannot be read
+is not written (it could never be undone). `dump --program` writes every module of the located process as files (Volatility's own
 dumper: `windows.dlllist --dump`, `linux.elfs --dump`) into `.runtime/isolation/dumps/<name>/`.
 Volatility fetches a Windows kernel's symbols from Microsoft's symbol server the first time it
 sees that kernel; a Linux guest needs a symbol table of its exact kernel in Volatility's cache.
@@ -274,7 +278,8 @@ status|pause|resume|snapshot|rollback|undo|stop --workspace W [--name N]`, `viwo
 [--process NAME|PID]`, `viwo isolate dump [--name N] [--program]`, `viwo isolate deploy|restore --guest-dir DIR
 [--patchset P] [--guest-user U]` (password from `VIWO_GUEST_PASSWORD`) and `viwo isolate patch --exe E
 --patchset P [--base ADDR] [--snapshot] [--wait S] [--hold S]` act on it from another terminal. `viwo isolate EXE --patchset P
---workspace W` is the one-shot form: start, patch, close. `GET /api/runtime/isolation` →
+--workspace W` is the one-shot form: start, patch, close (it says that the guest is up for
+that command only and closes by itself). `GET /api/runtime/isolation` →
 `{tiers, enabled}`; `POST /api/runtime/isolation {action?, tier?, image?, exePath?, patchSet?,
 base?, name?, snapshot?, memory?, cpus?, network?, headless?, halted?, accel?, fresh?, efi?,
 gpu?, share?, domain?, kvmiSocket?, guestDir?, guestUser?, guestPassword?, process?, program?, wait?, hold?}` runs one

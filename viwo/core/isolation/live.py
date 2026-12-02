@@ -116,13 +116,43 @@ def _settle(session, report: dict, log: list[dict], journal: Path) -> None:
             r["written"], r["detail"] = False, "put back: another edit of the set hit a wall"
 
 
+def _entries(journal: Path) -> list[dict]:
+    lines = journal.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
+
+
 def undo(session, journal: Path) -> dict:
     """Put back every journalled edit, newest first, and empty the journal."""
     if not journal.is_file():
         return {"restored": 0, "edits": 0}
-    lines = journal.read_text(encoding="utf-8").splitlines()
-    entries = [json.loads(line) for line in lines if line.strip()]
+    entries = _entries(journal)
     restored = _restore(session, entries)
     if restored == len(entries):
         journal.unlink()
     return {"restored": restored, "edits": len(entries)}
+
+
+def reconcile(session, journal: Path, log) -> dict:
+    """After the guest went back to a snapshot: an edit whose bytes are no longer the ones
+    written went back with it and leaves the journal; one still there (written before that
+    snapshot) stays for undo, and so does one that cannot be read now (said)."""
+    if not journal.is_file():
+        return {"kept": 0, "dropped": 0, "unread": 0}
+    kept, dropped, unread = [], 0, 0
+    for entry in _entries(journal):
+        new = bytes.fromhex(entry["new"])
+        now = guest.bound(session, entry).read_mem(int(entry["addr"]), len(new))
+        if len(now) == len(new) and now != new:
+            dropped += 1
+            continue
+        unread += len(now) != len(new)
+        kept.append(entry)
+    if kept:
+        journal.write_text("".join(json.dumps(e) + "\n" for e in kept), encoding="utf-8")
+    else:
+        journal.unlink()
+    if dropped or unread:
+        cannot = f", {unread} of them unreadable now" if unread else ""
+        log(f"Journal after the rollback: {dropped} edit(s) the snapshot took back left it; "
+            f"{len(kept)} stay for undo{cannot}", "warn" if unread else "info")  # fmt: skip
+    return {"kept": len(kept), "dropped": dropped, "unread": unread}

@@ -106,6 +106,30 @@ class PeAsmTests(unittest.TestCase):
             self.assertEqual((again["offset"], again["status"]), (0x210, "ready"))  # resolves again
 
 
+class PreviewTests(unittest.TestCase):
+    def test_an_edit_shorter_than_its_instruction_shows_what_the_cpu_now_reads(self) -> None:
+        from viwo.core import patch_tools
+
+        with tempfile.TemporaryDirectory() as tmp:
+            make_pe(Path(tmp) / "G.exe")
+            data = bytearray((Path(tmp) / "G.exe").read_bytes())
+        data[0x220:0x22A] = bytes.fromhex("48b81122334455667788")  # mov rax, a 64-bit number
+        data = bytes(data)
+        self.assertGreaterEqual(patch_tools._reach(b"any bytes" + bytes(40), 0, 3), 3)
+        try:
+            import capstone  # noqa: F401
+        except ImportError:
+            self.skipTest("capstone is not installed in this interpreter")
+        self.assertEqual(patch_tools._reach(data, 0x220, 1), 10)  # to the end of the mov
+        shown = patch_tools.around(data, 0x220, b"\x90")
+        self.assertEqual(len(shown["old"]), 1)
+        self.assertIn("movabs rax", shown["old"][0])
+        self.assertIn("nop", shown["new"][0])
+        self.assertGreater(len(shown["new"]), 1)  # the nine bytes left are listed too
+        whole = patch_tools.around(data, 0x220, b"\x90" * 10)  # a full replacement: ten nops
+        self.assertEqual(len(whole["new"]), 10)
+
+
 class PatchSetTests(unittest.TestCase):
     def test_plan_apply_reapply_and_refusal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

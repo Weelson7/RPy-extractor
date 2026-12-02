@@ -44,8 +44,11 @@ export function code(id) {
   if (!v) return "";
   if (!inStrip(v)) return v.tag || "";
   const i = armViews(v.arm).filter(inStrip).findIndex((x) => x.id === id);
-  return v.arm === "global" ? String(i).padStart(2, "0") : `${v.arm[0].toUpperCase()}${i}`;
+  return v.arm === "global" ? String(i).padStart(2, "0") : `${armCode(v.arm)}${i}`;
 }
+
+/** The letter an arm's tab codes start with (S, D, P): the arm switch shows it in a narrow rail. */
+export const armCode = (arm) => arm[0].toUpperCase();
 
 /** "S8 ANALYSIS": how prose names a tab, from the live numbering. */
 export const tab = (id) => (VIEWS.get(id) ? `${code(id)} ${VIEWS.get(id).title}` : id.toUpperCase());

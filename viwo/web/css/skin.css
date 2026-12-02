@@ -44,6 +44,8 @@ input[type="checkbox"] { accent-color: var(--red); }
 .seg button { border-right: 1px solid var(--line-soft); }
 .seg button:last-child { border-right: 0; }
 .seg.sm button { font-size: 11px; }
+.arms .seg button { letter-spacing: 0.08em; } /* the three names fit the rail in either theme */
+.arms .arm-code { font: 700 14px var(--f-mono); letter-spacing: 0; }
 .presets { font: 600 11px var(--f-head); letter-spacing: 0.15em; }
 .optset { border: 1px solid var(--line-soft); }
 .rb-step { border: 1px solid var(--line-soft); }

@@ -4,7 +4,7 @@
 import { api, hasToken } from "./api.js";
 import * as ui from "./ui.js";
 import { h, $, fill, pref, logLine, bus, emit, toastErr, seg, clearErrors } from "./ui.js";
-import { ARMS, views, view, armViews, stripViews, loadPluginModules, addonPanels, code } from "./registry.js";
+import { ARMS, views, view, armViews, stripViews, loadPluginModules, addonPanels, code, armCode } from "./registry.js";
 import { currentGame, pickGame } from "./game.js";
 import "./views/home.js";
 import { setTheme } from "./theme.js";
@@ -38,7 +38,8 @@ const link = (v) => h("a", { href: `#${v.id}`, "data-view": v.id, title: `${v.ti
 
 /** The arm switch, the global strip and one section per registered view (core and add-ons). */
 function buildShell() {
-  state.armSeg = seg(ARMS.map((a) => [a.id, a.title]), "", (id) => { location.hash = `#${id}`; }, { "aria-label": "Arms" });
+  state.armSeg = seg(ARMS.map((a) => [a.id, [h("b", { class: "arm-code", "aria-hidden": "true" }, armCode(a.id)), h("span", { class: "arm-name" }, a.title)],
+    { title: `${a.title} — ${a.subtitle}` }]), "", (id) => { location.hash = `#${id}`; }, { "aria-label": "Arms" });
   fill($("#arms"), state.armSeg);
   fill($("#strip"), stripViews().map((v) => h("a", { class: "chip", href: `#${v.id}`, "data-view": v.id, title: v.subtitle },
     h("i", {}), h("b", {}, h("span", { class: "n" }, `${code(v.id)} `), v.title))));

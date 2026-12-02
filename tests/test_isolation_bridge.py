@@ -242,12 +242,19 @@ class IsolateCliApiTests(unittest.TestCase):
         probe = sessions.drive(self.rt, req)  # no set: start and close
         self.assertEqual((probe["tier"], probe["started"]), ("dict", True))
         self.assertTrue(backend.session.closed)
-        report = sessions.drive(self.rt, req, patchset)
+        said: list[str] = []
+        report = sessions.drive(self.rt, req, patchset, say=lambda e: said.append(e.message))
         self.assertTrue(report["written"])
         self.assertEqual(backend.session.store[0x140001010], 0xEB)
         self.assertTrue(backend.session.closed)  # and nothing is left to rejoin
         with self.assertRaises(ViwoError):
             sessions.act(self.rt, self.root / "ws", "status")
+        self.assertIn(sessions.ONE_SHOT, said)  # it closes by itself: no `isolate stop` told
+        self.assertFalse([line for line in said if "isolate stop" in line], said)
+        said.clear()
+        _, held = sessions.start(self.rt, req, lambda e: said.append(e.message))
+        self.assertIn(sessions.HELD, said)  # a held session names how it ends
+        held.close()
 
     def test_one_shot_cli_and_api_forms(self) -> None:
         from types import SimpleNamespace

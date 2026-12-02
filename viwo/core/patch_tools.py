@@ -112,13 +112,34 @@ def disassemble(data: bytes, code: bytes, offset: int, span: int = 0) -> list[st
     ]
 
 
+def _reach(data: bytes, offset: int, length: int) -> int:
+    """Bytes from `offset` to the end of the instruction that holds the last of `length` bytes:
+    what an edit of `length` bytes really changes the reading of."""
+    try:
+        import capstone
+    except ImportError:
+        return length
+    mode = capstone.CS_MODE_64 if arch(data)[1] == 64 else capstone.CS_MODE_32
+    reach = 0
+    for ins in capstone.Cs(capstone.CS_ARCH_X86, mode).disasm(
+        data[offset : offset + length + 15], 0
+    ):
+        reach += ins.size
+        if reach >= length:
+            break
+    return max(reach, length)
+
+
 def around(data: bytes, offset: int, new: bytes) -> dict[str, list[str]]:
-    """The instructions an edit touches, before and after it (the bytes that follow the edit
-    are decoded too, so a cut instruction shows as what the CPU will now read)."""
-    tail = data[offset + len(new) : offset + len(new) + 15]
+    """The instructions an edit touches, before and after it. Both listings cover the same
+    bytes, to the end of the last instruction the edit cuts into: an edit shorter than that
+    instruction shows what the CPU now reads in the bytes it left (a one-byte `nop` over a
+    ten-byte `mov` is the `nop` and whatever the other nine bytes decode to)."""
+    span = _reach(data, offset, len(new))
+    tail = data[offset + len(new) : offset + span + 15]
     return {
-        "old": disassemble(data, data[offset : offset + len(new) + 15], offset, len(new)),
-        "new": disassemble(data, new + tail, offset, len(new)),
+        "old": disassemble(data, data[offset : offset + span + 15], offset, span),
+        "new": disassemble(data, new + tail, offset, span),
     }
 
 

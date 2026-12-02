@@ -4,6 +4,7 @@ manual step. Every check and install is an event, so the landing screen shows re
 """
 
 import importlib.metadata
+import re
 
 from viwo.contracts.errors import ViwoError
 
@@ -40,7 +41,10 @@ def _version(rt, item: dict) -> str:
     except OSError:  # not runnable on its own (a folder, a script): found, version unknown
         return ""
     text = (result.stdout or result.stderr or "").strip().splitlines()
-    return text[0][:80] if text else ""
+    if not text:
+        return ""
+    number = re.search(r"\d+(?:\.\d+)+[\w.+-]*", text[0])  # "7-Zip 26.05 (x64) ..." -> 26.05
+    return number.group(0) if number else text[0][:80]
 
 
 def check(rt, say) -> list[dict]:

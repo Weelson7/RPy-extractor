@@ -35,9 +35,13 @@ IDLE`; opening a strip view keeps the arm's rail; the rail marks the current vie
 Steps: as 01 at 1280 and 1024.
 
 Expected: under 1200 px the rail shows only the current arm's tab codes (names as tooltips and for
-screen readers), and the arm switch above it stays readable; two-column grids become one column;
-tables scroll inside their panel, never the page or main sideways; the action bar stays reachable;
-nothing overlaps the activity dock.
+screen readers), and the arm switch above it the letter of those codes, `S`, `D`, `P` (names as
+tooltips and for screen readers); no label is cut (arm switch, strip, chips, `PICK`, `SWITCH`,
+badges, buttons), in both themes; the equal two-column grids become one column, the list + detail
+views (JOBS, WORKBOOKS, RUNBOOKS, CLEANUP, MERGER, SORT) keep two narrower columns; tables scroll
+inside their panel, never the page, main or the rail sideways; the action bar stays reachable;
+nothing overlaps the activity dock. Check SETTINGS and SYSTEM with real tools bound (a `[tools]`
+ini): their formats tables are the widest.
 
 ## SQC-UI-03 (P0) Activity console dock
 
@@ -122,13 +126,16 @@ job's duration in JOBS within 1 s; `COMPLETE` only after the server answered.
 ## SQC-UI-09 (P1) JOBS registry and detail
 
 Steps: run jobs of several kinds (an extraction, a search, a failing patch apply, a trace); click
-the `RUNNING ...` chip while the trace runs; select each job; cancel the running one.
+the `RUNNING ...` chip while the trace runs; select an older job and wait 5 s; leave JOBS and click
+the chip again; select each job; cancel the running one.
 
 Expected: the registry lists `n TOTAL` and kind names (`EXTRACTION`, `SURVEY`, `SEARCH`, `CLEANUP`,
 `PATCH SET`, `MOD PACKAGE`, `API TRACE`, `AUDIO RECORDING`, `STARTUP CHECK`, `TOOL INSTALL`...) with
 state badges `RUNNING` / `SUCCEEDED` / `FAILED` / `CANCELLED`, newest first; opening JOBS (from the
-chip or `#jobs`) shows the latest job, so the running one the chip names is in the detail with
-`CANCEL JOB`; the detail shows `OPEN <code> <VIEW> →`, the job id, the result, the error box and
+chip or `#jobs`) shows the running job (the newest running one) whatever was picked before, so the
+one the chip names is in the detail with `CANCEL JOB`; with none running it shows the job picked
+last, or else the latest; a job picked by hand stays picked through the 2 s refresh and REFRESH;
+the detail shows `OPEN <code> <VIEW> →`, the job id, the result, the error box and
 `// LOG`; durations as people say them (`4.9 s`, `3 min 20 s`, `3 h 28 min`); `CANCEL JOB` only for
 running jobs; a cancelled job ends `CANCELLED` within seconds.
 
@@ -213,19 +220,19 @@ add-on view takes the next code of its arm and every later code moves with it.
 | ID | Result | Version | Notes | Tester | Date |
 |----|--------|---------|-------|--------|------|
 | SQC-UI-01 | PASS (scripted part) | 1.36.0+search+apk (unreleased) | headless Edge 158 over CDP: 21 views at 1920 and 1440, none overflows, titles, `aria-current`, strip and chips (`FORMATS 107/117 READY`, `JOB IDLE`) as written; no console error. "Text never overflows a panel" needs eyes | agent | 2026-11-23 |
-| SQC-UI-02 | FAIL | 1.36.0+search+apk (unreleased) | at 1024: SETTINGS scrolls main sideways (a horizontal scrollbar under the form); the arm switch in the 64 px rail clips its labels (`DYNAMI`, `PATCHIN`). 1280 clean | agent | 2026-11-23 |
+| SQC-UI-02 | PASS | 1.41.2 | headless Edge over CDP, `[tools]` bound (114/117 READY), an extracted workspace: 21 views at 1920, 1440, 1280 and 1024 in WORMHOLE and PLAIN, no main, rail or page sideways scroll, no label cut, nothing past its panel. Fixed: SETTINGS formats table (main 49 px wider at 1024), the arm switch (`DYNAMI`, `PATCHIN` at 1024; PLAIN cut it at 1920 and 1440 too, the rail scrolled 6 px), `PICK` cut to `PI` at 1280 and 1024, the arm homes' OPEN under the code and `PLANNED` cut at 1024, the WORKBOOKS tool switch past its panel at every width, `LOADED` cut at 1280 PLAIN; forms one column under 1200 | agent | 2026-12-02 |
 | SQC-UI-03 | PASS (open, count, clear) / NOT RUN (rest) | 1.36.0+search+apk (unreleased) | `aria-expanded="true"`, `224 LINES`, `CLEAR` -> `0 LINES`; auto-scroll, remembered state and the collapsed latest line need eyes | agent | 2026-11-23 |
 | SQC-UI-04 | PASS (but the install) | 1.36.0+search+apk (unreleased) | `RUNNING API TRACE` -> `#jobs`, then `JOB IDLE`; `SERVER OFFLINE` after the server stopped; no console error. Install not run (download) | agent | 2026-11-23 |
 | SQC-UI-05 | PASS (offline, http, invalid_request, not_found, unavailable, needs_decision, failed, refused) / NOT RUN (busy, needs_key, cancelled, internal) | 1.36.0+search+apk (unreleased) | every observed title, 1.40.2 text, link and `code:` as written. A cancelled RUNTIME trace showed no `CANCELLED` box in RUNTIME (only the JOBS badge); internal needs a code edit | agent | 2026-11-23 |
 | SQC-UI-06 | PASS (scripted part) | 1.36.0+search+apk (unreleased) | first Tab = `Skip to content` (`#main`); the modal held the focus over 8 Tabs and closed on Escape. Focus rings and SORT shortcuts need eyes | agent | 2026-11-23 |
 | SQC-UI-07 | NOT RUN | 1.36.0+search+apk (unreleased) | needs eyes | agent | 2026-11-23 |
 | SQC-UI-08 | PASS (skipped stages) / NOT RUN (rest) | 1.36.0+search+apk (unreleased) | `tests/test_ui_smoke.py`: skipped stages read `skipped`, visible; the live feed needs eyes | agent | 2026-11-23 |
-| SQC-UI-09 | FAIL | 1.36.0+search+apk (unreleased) | the `RUNNING API TRACE` chip opened JOBS on an older job (the latest when the page loaded: `views/jobs.js` 47 picks the latest only when nothing is selected), `CANCEL JOB` hidden; picking the running row showed it, the job was `CANCELLED` in 1 s and the button went. Names, badges and durations (`4.9 s`, `40.7 s`) as written | agent | 2026-11-23 |
+| SQC-UI-09 | PASS (chip, selection, cancel) / NOT RUN (the other kinds) | 1.41.2 | headless Edge: an extraction of 60,000 small files; `RUNNING EXTRACTION` opened JOBS on it with `CANCEL JOB`; STARTUP CHECK picked by hand stayed picked through 5 s of refreshes and REFRESH (CANCEL JOB hidden); leaving and clicking the chip again showed the extraction; CANCEL JOB -> `CANCELLED` in 4.5 s, the button went. A CPU PROFILE took its full 30 s after CANCEL JOB before ending `CANCELLED` (cancel answered in 0.02 s) | agent | 2026-12-02 |
 | SQC-UI-10 | NOT RUN | 1.36.0+search+apk (unreleased) | needs eyes | agent | 2026-11-23 |
 | SQC-UI-11 | NOT RUN | 1.36.0+search+apk (unreleased) | only Edge is scripted here | agent | 2026-11-23 |
 | SQC-UI-12 | NOT RUN | 1.36.0+search+apk (unreleased) | `/index.html` also injects the token; a saved copy cannot load its modules from `file://`: needs a proxy or a person | agent | 2026-11-23 |
 | SQC-UI-13 | PASS (steps 1-4) / NOT RUN (5) | 1.36.0+search+apk (unreleased) | one `[FAILED] POST /api/search: nothing to search at C:\nope-ui (an absolute path to a file or a folder)`; the error toast with `DISMISS` still there after 6 s, gone after a view change; no `[FAILED]` for the extract question | agent | 2026-11-23 |
 | SQC-UI-14 | PASS (first restart) / NOT RUN (second) | 1.36.0+search+apk (unreleased) | the page reloaded by itself and answered; 0 `SECURITY` lines in the new server's terminal | agent | 2026-11-23 |
 | SQC-UI-15 | PASS (but REC chip) | 1.36.0+search+apk (unreleased) | strip `00 SYSTEM 01 WORKBOOKS 02 RUNBOOKS 03 SETTINGS`; chip -> `#jobs`; FORMATS -> `#system@formats`; REC chip not looked at | agent | 2026-11-23 |
-| SQC-UI-16 | FAIL | 1.36.0+search+apk (unreleased) | DYNAMIC HOME: `— HOOKS + NETWORK a hook loader with hot reload, own-traffic tooling PLANNED` although `viwo hook` (D4) and mitmproxy (attach.net) ship (doc 11.7); PATCHING HOME has no isolation row (`views/home.js` 28-34) | agent | 2026-11-23 |
+| SQC-UI-16 | PASS (source and smoke test) | 1.41.2 | DYNAMIC HOME lists HOOK SCRIPT and NETWORK as shipped rows of RUNTIME, PATCHING HOME lists ISOLATION (opens in DYNAMIC); no row is PLANNED. The UI smoke test passes; not read by eye | agent | 2026-12-02 |
 | SQC-UI-17 | PASS (codes) / NOT RUN (add-on) | 1.36.0+search+apk (unreleased) | S0-S8, D0-D2, P0-P3, 00-03 read in headless Edge and by the smoke test | agent | 2026-11-23 |
