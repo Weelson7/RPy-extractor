@@ -5,8 +5,8 @@ process, pinned); "Continue in Cheat Engine" opens a starter table that attaches
 soon as it runs (Cheat Engine unpacked by the startup check). Both run as tracked children of
 ViWo, like the Ghidra GUI."""
 
+from html import escape as _escape
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 from viwo.contracts.analysis import AnalysisTarget, Handoff, LaunchSpec
 from viwo.contracts.types import DependencySpec, Outcome, OutcomeKind
@@ -39,7 +39,7 @@ def table_name(name: str) -> str:
     """An executable name inside the table's Lua string, inside its XML: "&", "<", quotes and
     backslashes in names ("Command & Conquer.exe") would otherwise break the table."""
     lua = name.replace("\\", "\\\\").replace('"', '\\"')
-    return escape(lua)
+    return _escape(lua, quote=False)  # the same three as an XML text: & < >
 
 
 def _bits(exe: Path) -> int:

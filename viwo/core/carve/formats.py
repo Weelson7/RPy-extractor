@@ -7,6 +7,8 @@ A sizer gets (buffer, start, end) and returns (size, suffix) or None. Validation
 import struct
 import zlib
 
+from .seek import find
+
 U32, U32BE, U16BE = struct.Struct("<I"), struct.Struct(">I"), struct.Struct(">H")
 
 
@@ -44,7 +46,7 @@ def png(m, p: int, end: int):
 def _scan_entropy(m, q: int, end: int) -> int:
     """Skip entropy-coded data after SOS: stop at the first real marker."""
     while True:
-        q = m.find(b"\xff", q, end)
+        q = find(m, b"\xff", q, end)
         if q < 0 or q + 1 >= end:
             return -1
         nxt = m[q + 1]

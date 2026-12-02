@@ -35,7 +35,7 @@ def _json_blocks(fh):
         return
     if left < 0:
         fh.seek(0)
-    while left and (block := fh.read(1 << 20 if left < 0 else min(1 << 20, left))):
+    while left and (block := fh.read(1 << 18 if left < 0 else min(1 << 20, left))):
         left = left - len(block) if left > 0 else left
         yield block
 

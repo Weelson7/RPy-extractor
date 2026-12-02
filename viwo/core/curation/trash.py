@@ -89,10 +89,6 @@ def summary(workspace: Path) -> dict:
     }
 
 
-def all_extensions(workspace: Path) -> list[str]:
-    return sorted(set(kept(workspace)) | set(trashed(workspace)))
-
-
 def _group_versions(workspace: Path, ext: str) -> list[Path]:
     folder = area(workspace, "groups")
     if not folder.is_dir():

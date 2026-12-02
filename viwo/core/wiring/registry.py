@@ -10,7 +10,6 @@ import functools
 import importlib
 import importlib.metadata
 import importlib.util
-import inspect
 import json
 import pkgutil
 import re
@@ -42,8 +41,9 @@ def plugin_class(module, wanted: str = "") -> type[EnginePlugin]:
         return getattr(module, name)
     found = [
         cls
-        for _, cls in inspect.getmembers(module, inspect.isclass)
-        if issubclass(cls, EnginePlugin)
+        for cls in vars(module).values()
+        if isinstance(cls, type)
+        and issubclass(cls, EnginePlugin)
         and cls is not EnginePlugin
         and cls.__module__ == module.__name__
     ]

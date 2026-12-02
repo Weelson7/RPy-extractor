@@ -16,6 +16,7 @@ from viwo.contracts.types import Outcome, OutcomeKind
 from ..pipeline.identify import copy_range
 from . import formats as f
 from . import formats2 as g
+from .seek import find_all
 from .streams import Stream, find_streams, is_text
 
 SIGNATURES = (  # (needle, offset of the file start relative to the needle, sizer)
@@ -47,13 +48,15 @@ class Hit:
 
 
 def _starts(m, end: int, cancel) -> list[tuple[int, object]]:
-    starts = []
-    for needle, delta, sizer in SIGNATURES:
-        pos, count = m.find(needle), 0
-        while pos >= 0 and count < MAX_HITS and not cancel.cancelled:
-            if pos + delta >= 0:
-                starts.append((pos + delta, sizer))
-            pos, count = m.find(needle, pos + 1), count + 1
+    """Where each signature says a file starts, in file order: one read of the buffer for all
+    of them (seek.find_all), at most MAX_HITS places per signature."""
+    places = find_all(m, [needle for needle, _, _ in SIGNATURES], end, MAX_HITS, cancel)
+    starts = [
+        (pos + delta, sizer)
+        for needle, delta, sizer in SIGNATURES
+        for pos in places[needle]
+        if pos + delta >= 0
+    ]
     starts.sort(key=lambda s: s[0])
     return starts
 

@@ -128,6 +128,12 @@ MB)`); a folder with no owner record is left alone until it has not changed for 
 
 The web UI's landing screen runs the same preflight as a job (kind `preflight`).
 
+The check lists every dependency with its version. A tool installed in `third_party/` has its
+pinned version; one found elsewhere is run with its backend's version command
+(`Backend.self_check_args`), up to eight at a time (each is a process to wait for), said in the
+list's order. A backend with no version command (a GUI such as x64dbg or Cheat Engine, a tool
+that only prints its usage) is never started for a version: its version stays empty.
+
 ## 9.4 Validation
 
 - Unknown sections or keys in `[startup]` / `[server]`: a problem, then ignored.

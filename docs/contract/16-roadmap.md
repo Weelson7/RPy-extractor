@@ -16,6 +16,12 @@ covers which files and flags dense unknown blobs (likely encrypted or compressed
 | 2. Container unpackers | zip, tar, 7z, rar and every plugin container, recursive to depth 10 | shipped |
 | 3. Signature carver | complete standard files inside unknown blobs (PNG, JPEG, GIF, WAV/WEM, Ogg, MIDI, MP4, Bink, FSB5, BNK, DDS, glTF, zip, 7z) | shipped |
 | 4. Compressed-stream scan | zlib and gzip streams inflated (bounded) and carved; zstd and LZ4 when `zstandard` / `lz4` import | shipped |
+
+Rungs 3 and 4 read a file window by window (4 MB, `viwo/core/carve/seek.py`): one copy of a
+window is searched for every signature with `bytes.find`. `mmap.find` walks byte by byte and
+holds the interpreter for the length of a call: on a 1 GiB file that was a pass per signature
+(22 passes), 18 s of carving and a server that answered `GET /api/jobs` after seconds. A cancel
+is seen at the next window.
 | 5. Decoders | game audio to WAV (vgmstream), DDS to PNG, Bink to MP4 (opt-in; Bink 2 through the game's own DLL), SLP to PNG, `.rpyc` to `.rpy` | shipped; meshes to glTF, fonts, localization tables open |
 | 6. Script-driven unpackers | QuickBMS with one `<ext>.bms` per format, scripts from the per-game indexes | shipped; no index entry carries a pinned script yet |
 | 7. Runtime | RenderDoc capture, runtime agents, audio loopback (16.2b D1-D2) | shipped |

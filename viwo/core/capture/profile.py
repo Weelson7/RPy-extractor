@@ -12,7 +12,7 @@ from pathlib import Path
 
 from viwo.contracts.errors import ViwoError
 
-from ..patch_tools import pe, rva_to_offset
+from ..patch_tools import pe
 
 
 def exports(path: Path) -> list[tuple[int, str]]:
@@ -22,30 +22,40 @@ def exports(path: Path) -> list[tuple[int, str]]:
         head = struct.unpack_from("<I", data, 0x3C)[0]
         wide = struct.unpack_from("<H", data, head + 24)[0] == 0x20B
         rva = struct.unpack_from("<I", data, head + 24 + (112 if wide else 96))[0]
-        if pe(data) is None or not rva:
+        image = pe(data)
+        if image is None or not rva:
             return []
+        at = lambda rva: _offset(image["sections"], rva)  # noqa: E731  (headers read once)
         # IMAGE_EXPORT_DIRECTORY from +20: function count, name count, the three table RVAs
-        _, count, funcs, names, ords = struct.unpack_from(
-            "<5I", data, rva_to_offset(data, rva) + 20
-        )
+        _, count, funcs, names, ords = struct.unpack_from("<5I", data, at(rva) + 20)
+        funcs, names, ords = at(funcs), at(names), at(ords)
         out = []
         for i in range(count):
-            at = rva_to_offset(
-                data, struct.unpack_from("<I", data, rva_to_offset(data, names) + 4 * i)[0]
-            )
-            index = struct.unpack_from("<H", data, rva_to_offset(data, ords) + 2 * i)[0]
-            func = struct.unpack_from("<I", data, rva_to_offset(data, funcs) + 4 * index)[0]
-            out.append((func, data[at : data.index(b"\0", at)].decode("ascii", "replace")))
+            name = at(struct.unpack_from("<I", data, names + 4 * i)[0])
+            index = struct.unpack_from("<H", data, ords + 2 * i)[0]
+            func = struct.unpack_from("<I", data, funcs + 4 * index)[0]
+            out.append((func, data[name : data.index(b"\x00", name)].decode("ascii", "replace")))
         return sorted(out)
     except (OSError, ValueError, ViwoError, struct.error):
         return []
 
 
+def _offset(sections: list, rva: int) -> int:
+    for va, size, raw, raw_size in sections:
+        if va <= rva < va + size and rva - va < raw_size:
+            return raw + rva - va
+    raise ValueError(f"RVA {rva:#x} is in no section")
+
+
 def place(pc: int, modules: list[tuple[int, int, str]], names: dict) -> str:
-    """module!export+0xoff, module+0xrva below every export, or the raw address."""
+    """module!export+0xoff, module+0xrva below every export, or the raw address. A module's
+    exports are read at its first sample only (`names` keeps them): a profile is thousands of
+    samples, and reading the table for each one made the report take minutes."""
     for base, size, path in modules:
         if base <= pc < base + size:
-            rva, table = pc - base, names.setdefault(path, exports(Path(path)))
+            if path not in names:
+                names[path] = exports(Path(path))
+            rva, table = pc - base, names[path]
             i = bisect.bisect_right(table, (rva, "￿")) - 1
             name = Path(path).name
             return f"{name}!{table[i][1]}+{rva - table[i][0]:#x}" if i >= 0 else f"{name}+{rva:#x}"

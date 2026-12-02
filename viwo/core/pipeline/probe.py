@@ -82,6 +82,29 @@ def _cached(path: Path, length: int, _mtime: int, size: int, from_end: bool) -> 
         return b""
 
 
+def ends(path: Path, size: int) -> tuple[bytes, bytes]:
+    """A file's first and last `size` bytes from one look and one open (identifying an
+    extraction's files asks for both of every file); cached like `_read`."""
+    try:
+        st = path.stat()
+    except OSError:
+        return b"", b""
+    return _both(path, st.st_size, st.st_mtime_ns, size)
+
+
+@lru_cache(maxsize=4096)
+def _both(path: Path, length: int, _mtime: int, size: int) -> tuple[bytes, bytes]:
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(size)
+            if length <= size:
+                return head, head
+            fh.seek(length - size)
+            return head, fh.read(size)
+    except OSError:
+        return b"", b""
+
+
 def detect_all(rt, probe: FolderProbe) -> dict[str, DetectionResult]:
     found = {}
     for plugin_id, plugin in rt.plugins.items():

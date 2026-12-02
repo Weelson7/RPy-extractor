@@ -43,6 +43,11 @@ or when a feature that needs them is turned on (doc 6.4).
   (an indexes release) knows the file is whole from the server's Content-Length or
   Content-Range, else from a body that ends cleanly (or a 416 whose length is what came); a
   body that drops is resumed or ends in a named failure, never returned as a whole file.
+- The system's proxy settings are honoured (`viwo/core/net.py`), decided without the reverse
+  name lookup Python makes on Windows before every request when a proxy and an exception list
+  are set (`socket.getfqdn`: 15 s of silence per request where the network does not answer it).
+  A fully qualified host is matched against the exception list by its name and its address; a
+  short name, proxies named in the environment and every other OS keep Python's own answer.
 - Unpack into a temporary folder under `third_party/` with the same member checks as extraction
   (traversal, links), Unix modes applied, then swap into `third_party/<id>/`. A tool that is
   running keeps its folder locked: `busy` with a hint. An antivirus quarantine is reported as a

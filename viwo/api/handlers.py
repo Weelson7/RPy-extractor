@@ -24,12 +24,9 @@ def _int(query: dict, key: str, default: int) -> int:
 
 def status(app: App, q: dict) -> dict:
     folder = app.workspace  # every handler reads it once: it can be switched concurrently
-    return {
-        "success": True,
-        **trash.summary(folder),
-        "assetPath": str(folder),
-        "allExtensions": trash.all_extensions(folder),
-    }
+    counted = trash.summary(folder)  # the workspace is walked once for both answers
+    groups = sorted(set(counted["kept"]) | set(counted["trashed"]))
+    return {"success": True, **counted, "assetPath": str(folder), "allExtensions": groups}
 
 
 def dependencies(app: App, q: dict) -> dict:

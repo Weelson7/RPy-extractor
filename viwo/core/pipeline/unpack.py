@@ -56,8 +56,10 @@ def unpack_all(
     while queue and not stopped():  # one round per nesting depth, in the queue's order
         nested: list[tuple[Path, str]] = []
         for (path, origin), match in zip(queue, _identified(runtime, queue, make_ctx, cancel)):
+            if match is None or stopped():  # most files are no archive: not resolved for a key
+                continue
             key = runtime.os.fs.path_key(path.resolve())
-            if match is None or key in seen or stopped():
+            if key in seen:
                 continue
             seen.add(key)
             report.found += 1

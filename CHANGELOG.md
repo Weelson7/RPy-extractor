@@ -4,6 +4,49 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.45.1 (2026-12-02)
+ViWo profiled, operation by operation (todo.md section E): every CLI command and workflow, the
+web server's routes and its job workflows, each run sampled across all threads. What the time
+went to, and what changed.
+- **Start of every command.** Finding the ~70 tools asked the file system about every `PATH`
+  folder under every extension, some 35,000 questions per start. Tools are now found from folder
+  listings kept while the folder's own time stands (`os/_lookup.py`; a folder that changed a
+  moment ago is always listed again). The network stack loads at its first use, and plugin
+  discovery no longer walks every attribute of a plugin module.
+- **Versions (`viwo slots`, `viwo diag`, the preflight).** Tools found outside `third_party/`
+  were run for their version one after another, and a tool with no version command was started
+  with no arguments and killed after 4 s: with Cheat Engine, x64dbg or Scylla named in
+  `[tools]`, their windows opened. Versions are asked side by side, and a tool with no version
+  command is never started.
+- **Downloads and update checks behind a system proxy.** With a proxy and an exception list set
+  in Windows, Python looks every host up backwards before each request; where that lookup gets
+  no answer it is 15 s of silence per request. ViWo applies the same proxy settings without
+  that lookup (`core/net.py`).
+- **Carving a large file froze the server** (todo.md section D). The carver searched the mapped
+  file with `mmap.find`, which walks byte by byte and holds the interpreter for a whole call:
+  a pass per signature over the whole file, during which `GET /api/jobs` answered after seconds
+  and a cancel waited. It now reads 4 MB windows, each searched once for every signature
+  (`core/carve/seek.py`).
+- **Reads fitted to the file.** Asking Python for an 8 MB read sets 8 MB aside for the call,
+  whatever the file holds: on the thousands of small files of a workspace that was 9 ms per
+  file. Content search asks for what is left of the file; hashing and copying read 256 KB.
+- **The server's routes.** `/api/status` walked the workspace twice, one question per file: it
+  walks once, from folder listings. The pins (`tools.json`) were parsed again for every tool of
+  a dependency report: once per version of the file. A plugin's folder is found once.
+- An extraction's files are opened once for their head and tail, whatever the number of format
+  identifiers (it was one `stat` per identifier per file).
+- **`viwo profile` never ended on a real game.** Since 1.41.0 it samples a thousand times a
+  second; its report read every module's export table once per sample, and the PE headers once
+  per export. On chocolate-doom (15,651 samples in 3 s) the command ran for more than
+  ten minutes; it now ends in 3.6 s. A module's exports are read at its first sample.
+- Measured on this machine, 1.45.0 against this version, each operation on both back to back:
+  `viwo slots` and `viwo diag` with tools named in `[tools]` 18.9 s to 2.1 s; a text search over
+  Freedoom's 4,100 extracted files 12.5 s to 2.2 s (0.9 s through the API); carving a 1 GiB
+  file 18 s to 3.5 s, `GET /api/jobs` meanwhile at worst 61 ms (3,450 ms); `GET /api/status`
+  310 ms to 20 ms; 127 CLI operations together 326 s to 264 s. A command's start (0.4 s) and
+  an extraction (bound by the antivirus reading each new file once) are as they were on a quiet
+  machine; `docs/HANDOFF.md` ("Speed") has the figures and what is left.
+
 ## 1.45.0 (2026-12-02)
 The two Android gaps parked in `todo.md` (section C, "Reach more targets").
 - **Android and Java code to Java source** (doc 6.2 `analysis.jvm`; `core/analysis/jvm.py`): the

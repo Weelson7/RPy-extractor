@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 from viwo.contracts.errors import ViwoError
@@ -31,7 +32,15 @@ Argv = tuple[str, ...]
 
 
 def manifest() -> dict:
-    return json.loads(MANIFEST.read_text(encoding="utf-8"))
+    """The pins (viwo/data/tools.json), parsed once per version of the file: a dependency
+    report asks for it per tool, and reading it each time was half of that report."""
+    stat = MANIFEST.stat()
+    return _manifest(MANIFEST, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=4)
+def _manifest(path: Path, _changed: int, _size: int) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def home_of(config) -> Path:

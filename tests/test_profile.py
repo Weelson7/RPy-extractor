@@ -13,6 +13,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.test_emulate import pe64
 from viwo.core.capture.profile import exports, place, report
@@ -35,6 +36,22 @@ class PlaceTests(unittest.TestCase):
             self.assertEqual(place(0x140000010, modules, {}), "game.dll+0x10")  # below exports
             self.assertEqual(place(0x10, modules, {}), "0x10")  # outside every module
             self.assertEqual(exports(Path(tmp) / "missing.dll"), [])
+
+    def test_a_modules_exports_are_read_once_however_many_samples(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dll, bare = Path(tmp) / "game.dll", Path(tmp) / "bare.dll"
+            dll.write_bytes(pe64())
+            bare.write_bytes(b"not a PE")  # no exports: that answer is kept too
+            modules = [(0x140000000, 0x3000, str(dll)), (0x150000000, 0x1000, str(bare))]
+            samples = [(1, 0x140001000 + n % 64) for n in range(5000)]
+            samples += [(2, 0x150000010)] * 5000
+            from viwo.core.capture import profile
+
+            with mock.patch.object(profile, "exports", wraps=profile.exports) as read:
+                rep = report(samples, modules)
+            self.assertEqual(read.call_count, 2)  # one per module, not one per sample
+            self.assertEqual(rep["samples"], 10000)
+            self.assertEqual(rep["modules"][0]["percent"], 50.0)
 
     def test_shares_add_up_and_follow_the_counts(self) -> None:
         samples = [(1, 0x140001000)] * 30 + [(2, 0x140001004)] * 10 + [(2, 0x5)] * 10
@@ -59,7 +76,6 @@ class LinuxProbeTests(unittest.TestCase):
     )
 
     def test_maps_become_module_spans_and_perf_lines_samples(self) -> None:
-        from unittest import mock
 
         from viwo.os import _linux_probe as probe
 
@@ -73,7 +89,6 @@ class LinuxProbeTests(unittest.TestCase):
 
     def test_without_perf_or_permission_it_says_why(self) -> None:
         from types import SimpleNamespace
-        from unittest import mock
 
         from viwo.os import _linux_probe as probe
 
@@ -108,7 +123,6 @@ class SamplerTests(unittest.TestCase):
         self.assertRegex(hot.lower(), r"python3\d*\.dll")
 
     def test_the_thread_list_is_not_taken_again_on_every_round(self) -> None:
-        from unittest import mock
 
         from viwo.os import _win_probe as probe
 

@@ -4,7 +4,6 @@ import atexit
 import glob
 import importlib.util
 import os
-import shutil
 import subprocess
 import sys
 import threading
@@ -14,6 +13,8 @@ from typing import Callable, Mapping, Sequence
 
 from viwo.contracts.os import OS, Child, DesktopShell, FileSystemPolicy, ProcessRunner, ToolLocator
 from viwo.contracts.types import DependencySpec, ProcessResult, ToolLocation
+
+from ._lookup import names_in, which
 
 KillTree = Callable[[subprocess.Popen], None]
 Lister = Callable[[], list[tuple[int, str]]]  # (pid, lowercased image name) per process
@@ -203,15 +204,15 @@ class Locator(ToolLocator):
             )
         names = spec.executables_for(self._os_id)
         for name in names:
-            hit = shutil.which(name)
+            hit = which(name)
             if hit:
                 return self._found(spec, Path(hit), "path")
+        wanted = [f"{name}{suffix}" for name in names for suffix in self._suffixes]
         for folder in self.known_install_dirs(spec):
-            for name in names:
-                for suffix in self._suffixes:
-                    candidate = folder / f"{name}{suffix}"
-                    if candidate.is_file():
-                        return self._found(spec, candidate, "known_dir")
+            here = names_in(str(folder))
+            for file in wanted:
+                if os.path.normcase(file) in here and (folder / file).is_file():
+                    return self._found(spec, folder / file, "known_dir")
         return None
 
 

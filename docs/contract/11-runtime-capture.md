@@ -95,7 +95,8 @@ launched game and warns when the network is reachable. DataTool and BepInEx decl
 
 ## 11.7 Rung D4
 
-Shipped: CPU profiling (`profile.sample`, `viwo profile --pid|--name --seconds --workspace`,
+Shipped: CPU profiling (`profile.sample`, `viwo profile --pid|--name --seconds --workspace`;
+a module's export table is read once per profile, whatever the number of samples,
 `/api/runtime/profile`, RUNTIME). The OS layer samples every thread's instruction pointer
 (`sample_threads`: Windows SuspendThread + GetThreadContext about every millisecond, the
 process's thread list taken again every quarter second, no

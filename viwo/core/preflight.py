@@ -5,6 +5,7 @@ manual step. Every check and install is an event, so the landing screen shows re
 
 import importlib.metadata
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 from viwo.contracts.errors import ViwoError
 
@@ -12,6 +13,7 @@ from . import thirdparty
 from .steps import tell, teller
 
 NO_RUN = {"rdpython", "datatool"}  # a GUI host or a slow start: never run just for a version
+ASKED_AT_ONCE = 8  # tools asked for their version side by side: each is a process to wait for
 
 
 def _version_args(rt) -> dict[str, tuple[str, ...]]:
@@ -23,7 +25,7 @@ def _version_args(rt) -> dict[str, tuple[str, ...]]:
     }
 
 
-def _version(rt, item: dict) -> str:
+def _version(rt, item: dict, how: dict) -> str:
     if not item["available"]:
         return ""
     if item["kind"] == "python":
@@ -35,7 +37,9 @@ def _version(rt, item: dict) -> str:
     pinned = thirdparty.installed_version(item["id"], thirdparty.home_of(rt.config))
     if pinned or item["id"] in NO_RUN:
         return pinned
-    args = _version_args(rt).get(item["id"], ("--version",))
+    args = how.get(item["id"], ("--version",))
+    if not args:  # no version command (a GUI, a tool that only prints its usage): never run
+        return ""
     try:
         result = rt.os.process.run([item["location"], *args], timeout=4)
     except OSError:  # not runnable on its own (a folder, a script): found, version unknown
@@ -48,11 +52,15 @@ def _version(rt, item: dict) -> str:
 
 
 def check(rt, say) -> list[dict]:
-    items = rt.dependency_report()
-    for index, item in enumerate(items, 1):
-        item["version"] = _version(rt, item)
-        state = f"found {item['version']}".strip() if item["available"] else "missing"
-        tell(say, f"Checking {item['label']} ({index}/{len(items)}): {state}", "check")
+    """Every dependency with its version. A tool found outside third_party/ is run for its
+    version: those runs go side by side (said in the list's order, each as it is known)."""
+    items, how = rt.dependency_report(), _version_args(rt)
+    with ThreadPoolExecutor(ASKED_AT_ONCE) as pool:
+        versions = pool.map(lambda item: _version(rt, item, how), items)
+        for index, (item, version) in enumerate(zip(items, versions), 1):
+            item["version"] = version
+            state = f"found {version}".strip() if item["available"] else "missing"
+            tell(say, f"Checking {item['label']} ({index}/{len(items)}): {state}", "check")
     return items
 
 

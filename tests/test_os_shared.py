@@ -104,7 +104,7 @@ class LocatorTests(unittest.TestCase):
             def find(overrides, env):
                 locator = Locator(overrides, [root], [".exe", ""], wrap, "windows")
                 with mock.patch.dict(os.environ, {"VIWO_TOOLX": env}):
-                    with mock.patch.object(_shared.shutil, "which", return_value=None):
+                    with mock.patch.object(_shared, "which", return_value=None):
                         return locator.locate(spec)
 
             self.assertEqual(find({"toolx": str(mine)}, str(env_tool)).source, "config")
@@ -115,7 +115,7 @@ class LocatorTests(unittest.TestCase):
             gone = find({"toolx": [str(root / "gone.exe")]}, "")  # a stale override: keep looking
             self.assertEqual((gone.source, gone.path), ("known_dir", str(known)))
             on_path = Locator({}, [], [""], wrap, "windows")
-            with mock.patch.object(_shared.shutil, "which", return_value=str(mine)):
+            with mock.patch.object(_shared, "which", return_value=str(mine)):
                 self.assertEqual(on_path.locate(spec).source, "path")
             module = DependencySpec("json", "json", kind="python")
             self.assertEqual(on_path.locate(module).argv_prefix[-1], "json")

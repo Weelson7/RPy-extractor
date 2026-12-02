@@ -60,6 +60,23 @@ The presentation tools (`tools/presentation/`: `frames.py`, `deck.py`, `tech_pdf
   limit there (about five WolvenKit at once).
 - **Console:** every stage says what it does, counts, and how long it took; a child tool's
   lines are relayed live; `--json` keeps stdout clean.
+- **Speed (profiled 2026-12-02, 1.45.0 against 1.45.1, each operation measured on both back to
+  back on this machine; a sampler read every thread's stack every 5 ms):** a command starts in
+  about 0.4 s (Python 0.09 s, ViWo's imports 0.3 s: the plugins, 33 packages, are most of it);
+  on a busy disk the old tool lookup made that several seconds. `viwo slots` and `viwo diag`
+  with the tools named in `[tools]`: 18.9 s to 2.1 s. A text search over the 4,100 extracted
+  files of Freedoom: 12.5 s to 2.2 s. Carving a 1 GiB file: about 18 s to 3.5 s, and
+  `GET /api/jobs` meanwhile answers in 61 ms at worst (3,450 ms before). `viwo profile` for
+  3 s on a running game: 3.6 s (before: minutes, the report read every module's exports once
+  per sample). `GET /api/status` on a workspace of 4,100 files: 310 ms to 20 ms. Each
+  HTTP request behind this machine's system proxy: 15.6 s less.
+  Not changed, and why: extracting Freedoom (59 MB, 4,100 files) takes 22 to 36 s here, most
+  of it the antivirus reading each new file at its first open (a second open is 8 times
+  faster); `av_exclusions` removes that when ViWo runs elevated. Memory: 33 MB for a simple
+  command, 76 MB at the peak of that extraction, 135 MB for its repack.
+  Still open: a unique AOB signature reads its whole file several times (`patch_tools.signature`:
+  minutes on a multi-gigabyte archive; `--signatures 0` skips it); the update check asks its two
+  repositories one after the other.
 
 ## Gotchas
 

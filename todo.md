@@ -183,7 +183,7 @@ Sharing patches and community scripts tie to the **indexes repo, which is owner/
 ### Defects
 - [ ] `viwo-data\games.json` collects the temp folders of test runs (a test or tool boots against
   the real register); with the stricter guard such stale entries matter more.
-- [ ] The server stalls during a carving extraction: `GET /api/jobs` took 4.7 to 9.2 s per call
+- [x] (1.45.1) The server stalls during a carving extraction: `GET /api/jobs` took 4.7 to 9.2 s per call
   on the zip-bomb fixture, so JOBS froze and a cancel came too late. (Also a profiling item.)
 - [ ] The v1 routes answer `busy` with HTTP 200; doc 12.3 says 409.
 - [ ] CLI `analyze` into a folder with the user's own files writes `.analysis/` there; the server
@@ -199,6 +199,16 @@ Sharing patches and community scripts tie to the **indexes repo, which is owner/
 - [ ] `SQC-SAFE-07`'s 1 GB kill by hand and the UI halves of several checks are not re-run.
 
 ## E. Last (owner, 2026-12-02)
-- [ ] **Profile ViWo itself and optimise all operations**: measure time and memory per operation
+- [x] (1.45.1) **Profile ViWo itself and optimise all operations**: measure time and memory per operation
   (boot, detection, survey, extraction stages, decode, repack, search, API routes, UI load) on the
   fixtures and the real game here, optimise where the time goes, report before and after.
+- Left open by that pass (figures in `docs/HANDOFF.md`, "Speed"):
+  - [ ] A unique AOB signature reads its whole file several times (`patch_tools.signature`):
+    minutes on a multi-gigabyte archive, the interpreter held meanwhile. `--signatures 0` skips it.
+  - [ ] The update check asks its two repositories one after the other.
+  - [ ] `viwo trace` and `viwo record` were not profiled: Frida and the sound package have no
+    install here on Python 3.10 (their pins start at 3.12 or are not installed).
+  - [ ] UI load in a browser was not measured (the server's side of it was: first page 35 ms).
+  - Not a defect: a command's start is 0.4 s (Python 0.09 s, ViWo's imports 0.3 s, the 33 plugin
+    packages most of it); an extraction is bound by the antivirus reading each new file once
+    (`av_exclusions` removes that when ViWo runs elevated).

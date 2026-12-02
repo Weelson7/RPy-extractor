@@ -27,6 +27,7 @@ from .steps import tell
 from .workspace import claim, write_atomic
 
 CHUNK = 8 << 20
+SMALL = 1 << 16  # the least a read asks for (a file may have grown since it was sized)
 BIG = 64 << 20  # a file this large is said by name, with its own progress in MB
 FOLDER = ".search"
 NAMED = 20  # unreadable files named one by one in the log; the report names them all
@@ -118,7 +119,7 @@ def _one(run: _Run, path: Path, rel: str, size: int) -> bool:
         progress = Ticker(run.say, f"{rel}, MB:", size >> 20).tick
     try:
         with open(path, "rb") as fh:
-            found, dropped = _scan(fh, run, room, progress)
+            found, dropped = _scan(fh, run, room, progress, size)
         rows = _detail(path, rel, found, run.limits) if found else []
     except (OSError, ValueError) as exc:  # refused, locked, gone, or shrunk before its mapping
         _unreadable(run, exc, path.parent, rel)
@@ -134,15 +135,19 @@ def _one(run: _Run, path: Path, rel: str, size: int) -> bool:
     return overall
 
 
-def _scan(fh, run: _Run, room: int, progress=None) -> tuple[list, int | None]:
+def _scan(fh, run: _Run, room: int, progress=None, left: int = 0) -> tuple[list, int | None]:
     """Up to `room` hits (start, end, encoding) in file order, and the offset of the first hit
-    past them (None when there is none)."""
+    past them (None when there is none). `left` is the file's size as last seen: a read asks
+    for what is left (one byte more, so the end shows in the same call), never a whole chunk
+    of a small file: Python sets the asked size aside for each call, and a workspace of
+    thousands of small files then took a minute to search instead of a second."""
     keep = max(n.size for n in run.query.needles) - 1
     hits, base, buf = [], 0, b""
     while True:
         run.stop()
-        chunk = fh.read(CHUNK)
-        buf, last = buf + chunk, len(chunk) < CHUNK
+        want = min(CHUNK, max(left + 1, SMALL))
+        chunk = fh.read(want)
+        buf, last, left = buf + chunk, len(chunk) < want, left - len(chunk)
         limit = len(buf) if last else max(0, len(buf) - keep)  # later starts: the next chunk
         found = _matches(buf, run.query.needles, limit, room + 1 - len(hits))
         hits += [(base + start, base + end, label) for start, end, label in found]

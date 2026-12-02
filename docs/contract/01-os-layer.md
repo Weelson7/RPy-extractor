@@ -68,6 +68,14 @@ Search order:
 
 One locator serves both the status report and the tool calls.
 
+A boot asks for some 70 tools. Steps 4 and 5 are answered from folder listings, not by asking the
+file system for every folder, name and extension (`viwo/os/_lookup.py`; that was ~35,000 calls
+and most of ViWo's start): a folder's names are listed once and kept while the folder's own
+modification time stands. A folder that changed within 3 s of being listed is listed again every
+time (file times are coarse), so a tool written a moment ago is never missed; a kept listing
+answers a burst of lookups (50 ms) without a second look. What `PATH` finds is still
+`shutil.which`'s answer, asked only about the folders that hold a file of that name.
+
 ## 1.3 Installation is not an OS-layer concern
 
 Pinned downloads live in core (`viwo/core/thirdparty.py`, doc 10). The OS layer never installs,

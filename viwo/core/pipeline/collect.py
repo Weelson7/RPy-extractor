@@ -42,10 +42,15 @@ class CollectReport:
         return sum(self.by_ext.values())
 
 
+READ = 1 << 18  # bytes asked per read. Python sets the whole size aside for each call: asking
+# a megabyte of a small file costs ten times a fitting read (8 MB: sixty times), and a workspace
+# is thousands of small files. 256 KB costs nothing extra and is hashed outside the lock.
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(8192), b""):
+        while chunk := fh.read(READ):
             h.update(chunk)
     return h.hexdigest()
 

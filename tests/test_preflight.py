@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib.metadata
 import random
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -54,7 +55,7 @@ class PreflightTests(unittest.TestCase):
                 events = []
                 with (
                     mock.patch.object(rt, "dependency_report", lambda: [dict(i) for i in items]),
-                    mock.patch.object(preflight, "_version", lambda rt, item: ""),
+                    mock.patch.object(preflight, "_version", lambda rt, item, how: ""),
                     mock.patch.object(thirdparty, "installable", lambda d, k: True),
                     mock.patch.object(thirdparty, "install_tool", install),
                     mock.patch.object(
@@ -103,29 +104,57 @@ class PreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rt = runtime(Path(tmp))
             gone = {"id": "a", "available": False, "kind": "executable"}
-            self.assertEqual(preflight._version(rt, gone), "")
+            self.assertEqual(preflight._version(rt, gone, {}), "")
             py = {"id": "nosuchpkg", "available": True, "kind": "python"}
             with mock.patch.object(
                 importlib.metadata, "version", side_effect=importlib.metadata.PackageNotFoundError
             ):
-                self.assertEqual(preflight._version(rt, py), "")
+                self.assertEqual(preflight._version(rt, py, {}), "")
             tool = {"id": "rdpython", "available": True, "kind": "executable", "location": "x"}
             with mock.patch.object(thirdparty, "installed_version", return_value=""):
-                self.assertEqual(preflight._version(rt, tool), "")  # a GUI host is never run
+                self.assertEqual(preflight._version(rt, tool, {}), "")  # a GUI host is never run
                 tool = {**tool, "id": "sometool"}
                 with mock.patch.object(rt.os.process, "run", side_effect=OSError("a folder")):
-                    self.assertEqual(preflight._version(rt, tool), "")
+                    self.assertEqual(preflight._version(rt, tool, {}), "")
                 answer = SimpleNamespace(stdout="", stderr="tool 1.2\nmore")
                 with mock.patch.object(rt.os.process, "run", return_value=answer):
-                    self.assertEqual(preflight._version(rt, tool), "1.2")  # the number alone
+                    self.assertEqual(preflight._version(rt, tool, {}), "1.2")  # the number alone
+                    silent = {"sometool": ()}  # no version command: a GUI is not started
+                    self.assertEqual(preflight._version(rt, tool, silent), "")
                 wordy = SimpleNamespace(stdout="7-Zip 26.05 (x64) : Copyright", stderr="")
                 with mock.patch.object(rt.os.process, "run", return_value=wordy):
-                    self.assertEqual(preflight._version(rt, tool), "26.05")
+                    self.assertEqual(preflight._version(rt, tool, {}), "26.05")
                 bare = SimpleNamespace(stdout="a tool with no number", stderr="")
                 with mock.patch.object(rt.os.process, "run", return_value=bare):
-                    self.assertEqual(preflight._version(rt, tool), "a tool with no number")
+                    self.assertEqual(preflight._version(rt, tool, {}), "a tool with no number")
             with mock.patch.object(thirdparty, "installed_version", return_value="9.9"):
-                self.assertEqual(preflight._version(rt, tool), "9.9")  # the pin, not a run
+                self.assertEqual(preflight._version(rt, tool, {}), "9.9")  # the pin, not a run
+
+    def test_tools_are_asked_side_by_side_and_said_in_order(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = runtime(Path(tmp))
+            items = [
+                {"id": f"t{n}", "label": f"T{n}", "available": True, "kind": "executable"}
+                for n in range(6)
+            ]
+            running, most, said = [0], [0], []
+
+            def version(_rt, item, _how) -> str:
+                running[0] += 1
+                most[0] = max(most[0], running[0])
+                time.sleep(0.2 if item["id"] == "t0" else 0.05)  # the first answers last
+                running[0] -= 1
+                return item["id"].upper()
+
+            with (
+                mock.patch.object(rt, "dependency_report", return_value=items),
+                mock.patch.object(preflight, "_version", side_effect=version),
+            ):
+                done = preflight.check(rt, lambda event: said.append(event.message))
+            self.assertGreater(most[0], 1)  # not one after the other
+            self.assertEqual([i["version"] for i in done], [f"T{n}" for n in range(6)])
+            self.assertEqual(said[0], "Checking T0 (1/6): found T0")
+            self.assertEqual(said[-1], "Checking T5 (6/6): found T5")
 
 
 class FeatureToolsTests(unittest.TestCase):

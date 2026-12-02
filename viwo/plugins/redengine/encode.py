@@ -19,7 +19,7 @@ RAW = (".png", ".dds", ".tga", ".glb", ".gltf")
 def sha256_of(path: Path) -> str:
     digest = hashlib.sha256()  # read in chunks: hashlib.file_digest is Python 3.11's
     with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
+        for chunk in iter(lambda: fh.read(1 << 18), b""):  # see core collect.READ
             digest.update(chunk)
     return digest.hexdigest()
 

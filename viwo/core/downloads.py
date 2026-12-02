@@ -3,12 +3,9 @@ an HTTPS download that returns its sha256, archive members unpacked only inside 
 (no links, devices or traversal), and a folder swap that never leaves half an install."""
 
 import hashlib
-import http.client
 import os
 import shutil
 import tarfile
-import urllib.error
-import urllib.request
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -39,6 +36,18 @@ class _Fetch:
     got: int = 0  # bytes in the file
     whole: bool = False  # the last answer's body ended cleanly
     why: str = ""  # what ended the last try
+
+
+def __getattr__(name: str):
+    """`urllib` and `http` load at their first use: the network stack is a tenth of ViWo's
+    start, and most runs fetch nothing."""
+    if name in ("urllib", "http"):
+        import http.client
+        import urllib.error
+        import urllib.request
+
+        return {"urllib": urllib, "http": http}[name]
+    raise AttributeError(name)
 
 
 def download(url: str, target: Path, size: int, say, cancel) -> str:
@@ -72,6 +81,13 @@ def download(url: str, target: Path, size: int, say, cancel) -> str:
 def _fetch_more(url: str, target: Path, state: _Fetch, job: tuple) -> None:
     """One request for what is still missing, into `state`. A server that answers with the
     whole file (no 206) starts it again; an HTTP error answer is named (4xx: raised)."""
+    import http.client
+    import urllib.error
+    import urllib.request
+
+    from . import net
+
+    net.ready()  # the system's proxy rules, without Python's 15 s name lookup per request
     say, cancel = job
     headers = {"User-Agent": f"ViWo/{__version__}"}  # some build servers refuse Python's
     # default agent (builds.bepinex.dev answers 403)

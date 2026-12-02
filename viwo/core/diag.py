@@ -10,8 +10,6 @@ import platform
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -27,6 +25,18 @@ API = "https://api.github.com/repos/{repo}/releases"
 SECRET = re.compile(r"(?i)(key|secret|password|token)(\s*[=:]\s*)\S+")
 QUOTED = re.compile(r'(?i)("[^"]*(?:key|secret|password|token)[^"]*"\s*:\s*)"[^"]*"')
 LOG_DAYS = 3
+
+
+def __getattr__(name: str):
+    """`urllib` and `http` load at their first use: the network stack is a tenth of ViWo's
+    start, and most runs fetch nothing."""
+    if name in ("urllib", "http"):
+        import http.client
+        import urllib.error
+        import urllib.request
+
+        return {"urllib": urllib, "http": http}[name]
+    raise AttributeError(name)
 
 
 def scrub(text: str) -> str:
@@ -77,6 +87,12 @@ def bundle(rt, workspace: Path, out: Path | None = None) -> Path:
 
 def github_json(url: str, timeout: float = 10.0):
     """One GitHub API call; any network problem becomes an `offline` error, never a crash."""
+    import urllib.error
+    import urllib.request
+
+    from . import net
+
+    net.ready()
     if not url.startswith("https://"):
         raise ViwoError("refused", "update checks use https only")
     request = urllib.request.Request(

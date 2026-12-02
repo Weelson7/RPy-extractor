@@ -19,8 +19,9 @@ NAMES_FILE = ".viwo-names.json"  # an unpack folder: altered member path -> orig
 
 
 def count_files(folder: Path) -> int:
-    """Regular files under a folder, recursively."""
-    return sum(1 for p in folder.rglob("*") if p.is_file())
+    """Files under a folder, recursively, read from the folder listings alone (one question
+    per folder, not one per file); a linked folder is not entered."""
+    return sum(len(names) for _, _, names in os.walk(folder))
 
 
 def is_reserved(name: str) -> bool:

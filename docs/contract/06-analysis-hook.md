@@ -173,6 +173,9 @@ only reads, takes no workspace lock and runs nothing.
 - **Where.** A file; a folder carrying the workspace marker (its top-level dot entries left
   out: trash, metadata, earlier results); any other folder, walked whole without following links.
   Paths in the report are relative to what was searched, POSIX.
+- **Reads.** A read asks for what is left of the file (at least 64 KB, at most a chunk), never a
+  whole chunk of a small file: Python sets the asked size aside for each call, and a workspace of
+  thousands of small files took a minute to search instead of a second.
 - **How.** Each file streams in 8 MB chunks overlapping by the longest needle less one byte, so
   a match across two chunks is found once and memory stays at one chunk; overlapping matches all
   count (as a patch set counts them). Cancellation is checked between chunks and files.

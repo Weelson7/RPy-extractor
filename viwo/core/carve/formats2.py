@@ -4,6 +4,7 @@ import struct
 import zlib
 
 from .formats import U32
+from .seek import find_all
 
 BLOCK8 = {b"DXT1", b"ATI1", b"BC4U", b"BC4S"}
 BLOCK16 = {b"DXT2", b"DXT3", b"DXT4", b"DXT5", b"ATI2", b"BC5U", b"BC5S"}
@@ -79,14 +80,13 @@ def glb(m, p: int, end: int):
     return length, ".glb"
 
 
+EOCD = b"PK\x05\x06"  # a zip's end-of-central-directory record
+
+
 def zip_file(m, p: int, end: int, cache: dict):
     """A zip whose end-of-central-directory points back exactly at this local header."""
     if "eocd" not in cache:
-        found, q = [], m.find(b"PK\x05\x06")
-        while q >= 0 and len(found) < 4096:
-            found.append(q)
-            q = m.find(b"PK\x05\x06", q + 4)
-        cache["eocd"] = found
+        cache["eocd"] = find_all(m, [EOCD], len(m), 4096)[EOCD]
     for e in cache["eocd"]:
         if e < p or e + 22 > end:
             continue

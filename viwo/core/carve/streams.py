@@ -9,6 +9,8 @@ import bisect
 import zlib
 from dataclasses import dataclass
 
+from .seek import find_all
+
 ZLIB = ((b"\x78\x01", 15), (b"\x78\x5e", 15), (b"\x78\x9c", 15), (b"\x78\xda", 15))
 GZIP = ((b"\x1f\x8b\x08", 31),)
 ZSTD = ((b"\x28\xb5\x2f\xfd", "zstd"),)
@@ -84,9 +86,8 @@ def find_streams(m, size: int, taken: list[tuple[int, int]], cancel):
         i = bisect.bisect_right(edges, pos) - 1
         return i < 0 or pos >= taken[i][0] + taken[i][1]
 
-    starts = sorted(
-        (pos, kind) for head, kind in heads() for pos in _positions(m, head, cancel) if free(pos)
-    )
+    places = find_all(m, [head for head, _ in heads()], len(m), 4 * MAX_STREAMS, cancel)
+    starts = sorted((pos, kind) for head, kind in heads() for pos in places[head] if free(pos))
     found, covered, total = 0, 0, 0
     for pos, kind in starts:
         if cancel.cancelled or found >= MAX_STREAMS or total > TOTAL:
@@ -97,11 +98,3 @@ def find_streams(m, size: int, taken: list[tuple[int, int]], cancel):
         if stream is not None:
             found, covered, total = found + 1, pos + stream.consumed, total + len(stream.data)
             yield stream
-
-
-def _positions(m, head: bytes, cancel) -> list[int]:
-    out, pos = [], m.find(head)
-    while pos >= 0 and len(out) < 4 * MAX_STREAMS and not cancel.cancelled:
-        out.append(pos)
-        pos = m.find(head, pos + 1)
-    return out

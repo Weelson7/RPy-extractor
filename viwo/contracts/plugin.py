@@ -8,6 +8,7 @@ import inspect
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
 
@@ -228,8 +229,14 @@ class EnginePlugin(ABC):
         """ES module served as /plugins/<id>/ui.js (registers views and panels), or None."""
         if self.ui_path is not None:
             return self.ui_path if self.ui_path.is_file() else None
-        try:
-            folder = Path(inspect.getfile(type(self))).resolve().parent
-        except (TypeError, OSError):  # frozen build or a class without a file
-            return None
-        return folder / "ui.js" if (folder / "ui.js").is_file() else None
+        folder = _home(type(self))  # frozen build or a class without a file: None
+        return folder / "ui.js" if folder and (folder / "ui.js").is_file() else None
+
+
+@lru_cache(maxsize=None)
+def _home(cls: type) -> Path | None:
+    """The folder a plugin class lives in (asked on every page load: found once)."""
+    try:
+        return Path(inspect.getfile(cls)).resolve().parent
+    except (TypeError, OSError):
+        return None
