@@ -140,6 +140,8 @@ left, by cause:
   read but not repacked. No Python or Java class decompiler is pinned (bytecode only). Free
   Download Manager's connection cap is native (the `MaxConnectionsPerServerLimit` setting), so
   the full proof is a `patch.bytes` binary patch located with the disassembler (not run here).
+- What changed (doc 6.9) is tests-only: folders and a real registry key of the test's own;
+  never yet used on a real program's setting (the Free Download Manager proof is the first).
 - The workspace report (doc 6.8) and patch sets after a game update (doc 18.8 UPDATE) are
   tests-only: the report has run on fixture workspaces, the update on a PE fixture whose code
   was moved and then removed; neither on a real game or a real update.

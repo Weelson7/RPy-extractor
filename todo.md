@@ -125,7 +125,7 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
 ## C. Capability gaps parked earlier (2026-11-19)
 
 ### "Find the thing I want to change"
-- **[File-high] "Change it in the app, then show me what changed."** Snapshot files + registry
+- [x] (1.43.0) **[File-high] "Change it in the app, then show me what changed."** Snapshot files + registry
   (optionally memory), the user flips a setting in the running app, ViWo diffs and points at the
   file/key/offset that holds it. `viwo diff` only compares two static game versions, not an action.
 

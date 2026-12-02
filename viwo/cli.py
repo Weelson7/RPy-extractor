@@ -6,7 +6,7 @@ import json
 import os
 import sys
 
-from viwo import cli_args, cli_arms, cli_format, cli_isolate, cli_report, cli_search
+from viwo import cli_args, cli_arms, cli_changes, cli_format, cli_isolate, cli_report, cli_search
 from viwo.cli_boot import boot_for_cli, boot_from, global_flags
 from viwo.cli_check import slots_check, unpack_forced
 from viwo.cli_extra import (
@@ -52,6 +52,7 @@ def _parser(rt=None) -> argparse.ArgumentParser:
     cli_args.core_commands(command)
     cli_search.search_command(command)  # the static arm's content search (doc 6.7)
     cli_report.report_command(command)  # what a workspace's extraction found (doc 6.8)
+    cli_changes.changes_command(command)  # what an app changed between two looks (doc 6.9)
     sv = command("serve", "start the web UI (host/port from [server] in the ini)")
     sv.add_argument("--host", help="override [server] host")
     sv.add_argument("--port", type=int, help="override [server] port")
@@ -231,14 +232,17 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if envelope.ok else EXIT.get(envelope.error["code"], 1)
 
 
+OWN_TEXT = {"report": cli_report.text, "changes": cli_changes.text}
+
+
 def _formatter(args):
     cmd = getattr(args, "plugin_command", None)
     if cmd is not None and cmd.formatter is not None:
         return cmd.formatter
     if args.command == "slots" and getattr(args, "check", False):
         return cli_format.slots_check
-    if args.command == "report":
-        return cli_report.text
+    if args.command in OWN_TEXT:
+        return OWN_TEXT[args.command]
     return cli_format.FORMATTERS.get(args.command, cli_format.generic)
 
 

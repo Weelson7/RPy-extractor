@@ -29,6 +29,7 @@ goes to the log); invalid JSON is 400.
 | analysis | `/api/analysis/targets?gamePath` | `/api/analysis/run`, `/api/analysis/open`, `/api/analysis/diff` |
 | search | | `/api/search` (doc 6.7) |
 | report | | `/api/report` (doc 6.8) |
+| changes | | `/api/changes` (doc 6.9) |
 | dynamic | `/api/runtime/attach?gamePath` | `/api/capture/warnings`, `/api/capture`, `/api/runtime/dump`, `/api/runtime/trace`, `/api/runtime/hook`, `/api/runtime/profile`, `/api/runtime/agent`, `/api/runtime/record`, `/api/runtime/attach` |
 | guides (doc 19) | `/api/workbooks`, `/api/runbooks`, `/api/recording` | `/api/runbooks/step`, `/api/runbooks/save`, `/api/runbooks/delete`, `/api/recording` |
 | system | `/api/dependencies`, `/api/settings`, `/api/updates`, `/api/ui-modules`, `/api/logs` | `/api/preflight`, `/api/preflight/install`, `/api/settings`, `/api/diag`, `/api/indexes/update`, `/api/logs/clear` |

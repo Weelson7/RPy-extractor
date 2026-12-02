@@ -207,3 +207,26 @@ Surfaces: `viwo report WORKSPACE [--no-save]` (doc 12.4), `POST /api/report {}` 
 workspace (answers the data, the text and where it was saved), WORKSPACE > REPORT. The text is
 Markdown, saved as `<workspace>/.reports/report-<stamp>.md` with its data beside it
 (`.json`); `--no-save` prints only.
+
+## 6.9 What changed
+
+"Change it in the app, then show me what changed": where does a program keep the setting I just
+flipped (`viwo/core/changes.py`, `changes_registry.py`). Two looks at the same places and their
+difference; nothing is injected, attached or written outside the workspace.
+
+| Step | What happens |
+|------|--------------|
+| SNAP | for each named folder: every file's size, time and sha256, and a copy of each file up to `--keep-mb` (default 8) so its changed bytes can be shown later; links are not followed. For each named registry key (Windows): every value of its tree, read only. Saved as `<workspace>/.changes/<name>/` (a snapshot taken again replaces it) |
+| (the user changes one setting in the running program) | |
+| DIFF | the same places read again: files `added`, `removed`, `changed`; for a changed file whose bytes were kept, its **byte ranges** (`offset`, `original`, `patched`: the fields of a patch set entry, doc 18.8; runs closer than 8 bytes joined, at most 200 per file, a length change as one range to the end) and, when it is text, its **changed lines** (`-` before, `+` now); registry values `added`, `removed`, `changed` with old and new data. Saved beside the snapshot as `diff-<stamp>.json` |
+
+Never silent: a folder or subkey that cannot be read, a file in use, more than 200,000 files or
+50,000 values (the rest not read), a file too large to keep (its change is said, its bytes are
+not shown) are each named in the answer's warnings. There is no registry off Windows: a key
+asked for there answers `unavailable`. Process memory is not compared: that is Cheat Engine's
+value scan (doc 11.6), opened from RUNTIME.
+
+Surfaces: `viwo changes snap NAME --workspace W [--folder DIR]... [--registry KEY]...
+[--keep-mb N]`, `viwo changes diff NAME --workspace W`, `viwo changes list --workspace W` (doc
+12.4); `POST /api/changes {action: snap|diff|list, name, folders, registry, keepMb?}` on the
+active workspace; RUNTIME > WHAT CHANGED.

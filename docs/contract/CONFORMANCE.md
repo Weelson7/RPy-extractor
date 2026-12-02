@@ -259,6 +259,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 6.7 streaming (overlapping chunks), caps said, unreadable named, cancel, PE section/RVA/VA, unique AOB per hit, report in `.search/` | implemented | `core/search.py`, `core/patch_tools.py` (`pe` names, `signature` counting overlaps); `tests/test_search.py` (a brute-force property over every chunk size; the signature resolves once as a pattern) |
 | 6.7 surfaces: `viwo search`, `POST /api/search`, job kind `search`, SEARCH view | implemented | `cli_search.py`, `api/handlers_search.py`, `api/handlers_jobs.py`, `web/js/views/search.js` |
 | 6.8 workspace report: what came out, what can go back and how, what is one way and why, targets, what stopped; `viwo report`, `POST /api/report`, WORKSPACE > REPORT | implemented (tests; fixtures only) | `core/report.py`, `core/report_text.py`, `cli_report.py`, `api/handlers_report.py`; `tests/test_report.py` |
+| 6.9 what changed: snapshot of folders and registry keys, diff to files, changed lines, byte ranges (patch entries) and registry values; limits said; `viwo changes`, `POST /api/changes`, RUNTIME > WHAT CHANGED | implemented (tests: folders, a real registry key; no real program yet) | `core/changes.py`, `core/changes_registry.py`, `cli_changes.py`, `api/handlers_changes.py`, `web/js/views/changes.js`; `tests/test_changes.py` |
 
 ## 07 Data-safety rules
 

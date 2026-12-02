@@ -106,6 +106,7 @@ export const api = {
   diffAnalyses: (old, newer) => v1("POST", "/api/analysis/diff", { old, new: newer }),
   search: (body) => v1("POST", "/api/search", body),
   report: () => v1("POST", "/api/report", {}),
+  changes: (body) => v1("POST", "/api/changes", body),
   settings: () => v1("GET", "/api/settings"),
   saveSettings: (changes) => v1("POST", "/api/settings", changes),
   updates: () => v1("GET", "/api/updates"),

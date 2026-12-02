@@ -4,6 +4,21 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.43.0 (2026-12-02)
+A third capability gap parked in `todo.md` (section C).
+- **What changed** (doc 6.9; `core/changes.py`, `core/changes_registry.py`): "change it in the
+  app, then show me what changed". `viwo changes snap NAME --workspace W --folder DIR...
+  --registry KEY...` records the folders (every file's size, time and sha256, and a copy of each
+  file up to `--keep-mb`) and the registry keys (Windows) a program may keep its settings in;
+  after one setting is changed in the running program, `viwo changes diff NAME` names the files
+  added, removed and changed, the changed lines of a text file, the byte ranges of any other
+  (in the fields of a patch set entry: `offset`, `original`, `patched`), and each registry value
+  with its old and new data. `viwo changes list` names the snapshots. The same through
+  `POST /api/changes` and RUNTIME > WHAT CHANGED. Only the named places are read; the snapshot
+  lives in the workspace's `.changes/`. What could not be read, a file too large to keep and
+  every limit reached are said. Process memory is not compared (that is Cheat Engine's value
+  scan).
+
 ## 1.42.0 (2026-12-02)
 Two of the capability gaps parked in `todo.md` (section C).
 - **Workspace report** (doc 6.8; `core/report.py`): `viwo report WORKSPACE`, `POST /api/report`

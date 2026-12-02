@@ -140,6 +140,23 @@ error box `RECORD FAILED // TOOL NOT INSTALLED`, hint `INSTALL soundcard in SYST
 
 ## Results
 
+## SQC-DYN-12 (P1) What changed: a setting found by two snapshots
+
+Steps:
+1. Make `C:\sqc\_app\settings.ini` (`limit=20`) and `C:\sqc\_app\data.bin` (4096 zero bytes);
+   `viwo changes snap first --workspace C:\sqc\_ws\chg --folder C:\sqc\_app`.
+2. Change the ini to `limit=128`, bytes 100-101 of `data.bin` to `41 42`, add `new.txt`;
+   `viwo changes diff first --workspace C:\sqc\_ws\chg`; `viwo changes list --workspace C:\sqc\_ws\chg`.
+3. Windows: `reg add HKCU\Software\ViWoSqc /v Max /t REG_DWORD /d 20`; snap `reg` with
+   `--registry HKCU\Software\ViWoSqc`; set it to 128; diff; `reg delete HKCU\Software\ViWoSqc /f`.
+4. UI: RUNTIME > WHAT CHANGED with the same folder: SNAPSHOT, change the ini, SHOW CHANGES.
+
+Expected: 1: `Snapshot first: 2 file(s), 0 registry value(s)`. 2: `changed ... settings.ini` with
+`-limit=20` / `+limit=128`; `changed ... data.bin` with `@0x64: 00 00 -> 41 42`; `added ...
+new.txt`; `3 file(s), 0 registry value(s) differ`; the folder itself untouched; `list` names
+`first`. 3: `changed  HKCU\Software\ViWoSqc\Max: '20' -> '128'`. 4: the same rows in a table,
+with OPEN for the saved diff.
+
 | ID | Result | Version | Notes | Tester | Date |
 |----|--------|---------|-------|--------|------|
 | SQC-DYN-01 | NOT RUN | 1.36.0+search+apk (unreleased) | needs eyes on x64dbg's window and a running game | agent | 2026-11-23 |
@@ -153,3 +170,4 @@ error box `RECORD FAILED // TOOL NOT INSTALLED`, hint `INSTALL soundcard in SYST
 | SQC-DYN-09 | PASS | 1.41.0 | 6,076 samples in 5 s over the 4 threads of a busy Python process (about 1,200 a second; it was 24 in 5 s): the thread list, a snapshot of the whole system, is now taken every 0.25 s, not on every round (`viwo/os/_win_probe.py` `RELIST`) | agent | 2026-12-02 |
 | SQC-DYN-10 | NOT RUN | 1.36.0+search+apk (unreleased) | needs a game with web traffic and eyes on mitmproxy | agent | 2026-11-23 |
 | SQC-DYN-11 | PASS (chip and JOBS) / NOT RUN (trace, RECORD SOUND) | 1.41.2 | no Frida here, so no trace: a CPU PROFILE of a busy Python pid (40 s) and an extraction of 60,000 files instead. `RUNNING CPU PROFILE` -> `#jobs` on that job with `CANCEL JOB`, also after an older job was picked by hand and JOBS left; the extraction ended `CANCELLED` 4.5 s after CANCEL JOB, the button went. The profile ignored the cancel until its sampling ended (30 s run: `CANCELLED` at 41 s) | agent | 2026-12-02 |
+| SQC-DYN-12 | PASS steps 1-3; NOT RUN step 4 | 1.43.0 | steps 1-2 by hand in scratch (the two files, then `-limit=20`/`+limit=128`, `@0x64: 00 00 -> 41 42`, `added`); step 3 through `tests/test_changes.py` on a key of its own (`'20' -> '128'`); the panel not opened in a browser (the UI smoke test passes) | agent | 2026-12-02 |

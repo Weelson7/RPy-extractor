@@ -8,6 +8,7 @@ import { jobProgress } from "../progress.js";
 import { setGame, gameField } from "../game.js";
 import { howToBtn } from "./workbooks.js";
 import { isolationPanel } from "./isolation.js";
+import { changesPanel } from "./changes.js";
 
 const S = { running: "" };
 const el = {};
@@ -48,7 +49,7 @@ function mount(root) {
           howToBtn("x64dbg", "HOW TO: X64DBG"), howToBtn("cheatengine", "HOW TO: CHEAT ENGINE")),
           h("p", { class: "note" }, "x64dbg attaches to the running game (the pid above, else the process of the target's executable) or starts it: a patch made live lands in the real process. Cheat Engine opens a table that attaches as soon as the game runs."),
           h("div", { class: "row" }, btn("LIST TARGETS", (e) => busy(e.currentTarget, listAttach), "")), el.attach),
-        isolationPanel(code("runtime"))),
+        isolationPanel(code("runtime")), changesPanel(code("runtime"))),
       h("div", { class: "col" }, el.progHost, el.result)));
 }
 

@@ -15,6 +15,7 @@ from viwo.core.steps import tell
 from viwo.core.survey import survey
 
 from .app import App, existing, failure, path_param, safe
+from .handlers_changes import what_changed
 from .handlers_report import workspace_report
 
 
@@ -230,6 +231,7 @@ TOOL_POST: dict[str, Callable[[App, dict], Any]] = {
     "/api/preflight/install": install_dependency,
     "/api/survey": survey_library,
     "/api/report": workspace_report,
+    "/api/changes": what_changed,
     "/api/repack": repack_workspace,
     "/api/patch": apply_patch_set,
     "/api/mod": mod_package,

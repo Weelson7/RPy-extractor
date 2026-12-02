@@ -22,6 +22,7 @@ from viwo.core.records import SECRET
 from viwo.core.wiring.registry import cli_commands
 
 from . import cli_args
+from .cli_changes import changes
 from .cli_dynamic import attach, capture, runtime
 from .cli_guides import runbook, workbook
 from .cli_isolate import isolate
@@ -161,7 +162,7 @@ def _analyze(rt, args) -> Envelope:
 def workspace_command(rt, args) -> Envelope:
     """One of the TOOLS commands (below)."""
     handler = TOOLS[args.command]
-    if handler in (runtime, patch, mod, isolate, search):  # long runs: progress on stderr
+    if handler in (runtime, patch, mod, isolate, search, changes):  # long runs: progress on stderr
         return handler(rt, args, event_printer(args))
     return handler(rt, args)
 
@@ -282,6 +283,7 @@ TOOLS = {  # the tool commands (the dynamic and patching arms, survey, analyze, 
     "survey": _survey,
     "search": search,
     "report": report,
+    "changes": changes,
     "capture": capture,
     "dump": runtime,
     "trace": runtime,

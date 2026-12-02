@@ -18,7 +18,7 @@ ARMS = {
     "static": ("the game is not running", STATIC),
     "dynamic": (
         "the game is running",
-        ("capture", "dump", "trace", "hook", "profile", "agent", "record", "attach"),
+        ("capture", "dump", "trace", "hook", "profile", "agent", "record", "attach", "changes"),
     ),
     "patching": ("you change its content", ("repack", "patch", "mod", "isolate")),
     "system": ("tools, config, the web UI", SYSTEM),

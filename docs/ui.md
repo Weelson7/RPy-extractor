@@ -162,6 +162,10 @@ analyzer when the remembered one is not listed); ANALYZE in the bar runs the pic
 says why it waits (enter the game folder, list the targets, analysis is off, pick a target, no
 analyzer for it yet); CANCEL joins it while a run goes. A target's extra slots (EMULATE,
 SOLVE...) and CONTINUE IN GHIDRA stay on its row; VERSION DIFF keeps its COMPARE.
+RUNTIME > WHAT CHANGED (doc 6.9): a snapshot name, the folders and registry keys to watch;
+SNAPSHOT records them, SHOW CHANGES lists each file with its changed lines or byte ranges and
+each registry value with its old and new data, LIST names the workspace's snapshots.
+
 WORKSPACE > REPORT (doc 6.8) writes the workspace's report (what came out, what can go back into
 the game and how, what is one way and why, what stopped) into `.reports/` and shows it under the
 totals, with OPEN for the file.

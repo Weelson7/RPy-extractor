@@ -71,7 +71,7 @@ code     invalid_request | not_found | busy | unavailable | needs_key | needs_de
   that is off); `needs_decision` asks for a choice (re-extraction, capture confirmation).
 - `internal` is a programming error: the trace goes to the log, never into the response.
 
-## 12.4 CLI (`viwo/cli.py`, `cli_args.py`, `cli_arms.py`, `cli_check.py`, `cli_extra.py`, `cli_dynamic.py`, `cli_patch.py`, `cli_search.py`, `cli_report.py`, `cli_lock.py`, `cli_format.py`)
+## 12.4 CLI (`viwo/cli.py`, `cli_args.py`, `cli_arms.py`, `cli_check.py`, `cli_extra.py`, `cli_dynamic.py`, `cli_patch.py`, `cli_search.py`, `cli_report.py`, `cli_changes.py`, `cli_lock.py`, `cli_format.py`)
 
 Commands are grouped by arm; `viwo -h` lists them, `viwo <arm>` lists one arm, and
 `viwo <arm> <command> ...` is the same as `viwo <command> ...`.
@@ -94,6 +94,7 @@ Commands are grouped by arm; `viwo -h` lists them, `viwo <arm>` lists one arm, a
 | dynamic | `hook (--pid \| --name) --script FILE --workspace W [--seconds S]` | the user's own Frida script in the running process, its lines relayed (doc 11.7) |
 | dynamic | `agent GAME --exe EXE --workspace W [--copy DIR] [--timeout S]` | the engine's runtime agent |
 | dynamic | `record --workspace W [--seconds S]` | system sound to WAV |
+| dynamic | `changes snap\|diff\|list [NAME] --workspace W [--folder DIR]... [--registry KEY]... [--keep-mb N]` | snapshot folders and registry keys, then what differs now: files, their changed lines or byte ranges, registry values (doc 6.9) |
 | patching | `repack WORKSPACE [--out DIR] [--plan] [--mode M] [--option plugin.key=value ...]` | patched copy with the edited files (doc 18); options as extract takes them, secrets too |
 | patching | `patch GAME PATCHSET [--out DIR] [--plan]` | apply a patch set to a patched copy |
 | patching | `patch GAME --status --out COPY`, `patch GAME --update [--plan] --out COPY` | after a game update: did the game change since the copy's sets were applied; each patch found again by its pattern, the copy rebuilt and patched (doc 18.8 UPDATE) |
