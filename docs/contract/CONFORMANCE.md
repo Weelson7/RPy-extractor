@@ -258,6 +258,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 6.7 content search: text (UTF-8, UTF-16LE/BE, any case), integers (1/2/4/8 bytes, LE/BE), floats (32/64-bit), AOB patterns through the patch sets' parser | implemented | `core/search_query.py`, `core/patchsets.py` `aob`; `tests/test_search.py`. Tests only: not yet run on a real game folder or workspace |
 | 6.7 streaming (overlapping chunks), caps said, unreadable named, cancel, PE section/RVA/VA, unique AOB per hit, report in `.search/` | implemented | `core/search.py`, `core/patch_tools.py` (`pe` names, `signature` counting overlaps); `tests/test_search.py` (a brute-force property over every chunk size; the signature resolves once as a pattern) |
 | 6.7 surfaces: `viwo search`, `POST /api/search`, job kind `search`, SEARCH view | implemented | `cli_search.py`, `api/handlers_search.py`, `api/handlers_jobs.py`, `web/js/views/search.js` |
+| 6.8 workspace report: what came out, what can go back and how, what is one way and why, targets, what stopped; `viwo report`, `POST /api/report`, WORKSPACE > REPORT | implemented (tests; fixtures only) | `core/report.py`, `core/report_text.py`, `cli_report.py`, `api/handlers_report.py`; `tests/test_report.py` |
 
 ## 07 Data-safety rules
 
@@ -456,6 +457,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 18.6 target rules (the guard first, also for a reused copy), no anti-tamper code | implemented | `core/roundtrip.py` `prepare_copy`, `core/pipeline/guard.py` `guarded` |
 | 18.8 offset, RVA, AOB (overlapping matches counted), Keystone, capstone, bounded writes, overlapping patches refused, verify, export | implemented | `core/patchsets.py`, `core/patch_tools.py`; `tests/test_patchsets.py` |
 | 18.8 API | implemented | `POST /api/patch` and job kind `patch` |
+| 18.8 UPDATE: a copy records its sets; status, each patch found again by pattern (same / moved / lost), rebuild and re-apply, nothing written when one is lost | implemented (tests; fixtures only) | `core/patch_update.py`, `cli_patch.py`, `api/handlers_tools.py`, PATCHES; `tests/test_patch_update.py` |
 | 18.9 pack, check (adapts), ordered apply (all checked before anything is written; a later mod laid over an earlier one's bytes), conflicts, duplicate names | implemented | `core/mods.py`, `core/mods_apply.py`; `tests/test_mods.py` |
 | 18.9 API | implemented | `POST /api/mod` and job kind `mod` |
 

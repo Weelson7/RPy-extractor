@@ -196,6 +196,11 @@ A patch set is JSON (`*.patch.json`), the user's content:
 | APPLY | `asm` is assembled at its address by Keystone's `kstool` (a separate process); bytes are written into a patched copy (an existing copy is patched in place, so edits, patches and mods stack); offsets are bounded: a patch never grows the file; bytes already patched are reported `already` |
 | VERIFY | the whole file is re-read: every edited range has the new bytes, every other byte is unchanged; the game's binary is untouched |
 | EXPORT | into `<copy>/.viwo-patched/`: `<set>.diff.txt` (byte diff), `<set>.aob.patch.json` (an AOB patch set whose patterns are grown until unique in this version), `<set>.report.json`, and the set itself |
+| UPDATE | the copy remembers what was applied (`.viwo-patched/applied.json`: each set, when, the hash each patched file had in the game, where each patch landed). `--status` says whether the game changed since (`current`, `game changed` with the files, `unknown` for a copy made before sets were recorded). `--update --plan` finds each patch again by its AOB pattern in the game as it is now: `same`, `moved` (from where to where) or `lost` (with the reason; a patch that never had a unique pattern is lost). `--update` then rebuilds the copy from the game and applies the sets again; when one patch is lost nothing is written. A rebuilt copy says that a repack or mods put into it must be applied again (`core/patch_update.py`) |
+
+After a game update: `viwo patch GAME --status --out COPY`, `viwo patch GAME --update [--plan] --out COPY`;
+`POST /api/patch {gamePath, out, status}` / `{gamePath, out, update, plan?}`; PATCHES > GAME UPDATED?,
+FIND AGAIN, RE-APPLY.
 
 Slot `patch.bytes` (`viwo-patcher`) owns the Keystone and capstone dependencies. CLI `viwo patch
 GAME SET --plan | --out COPY`; API: job kind `patch` through `POST /api/jobs`.

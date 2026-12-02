@@ -27,6 +27,7 @@ from .cli_guides import runbook, workbook
 from .cli_isolate import isolate
 from .cli_lock import held
 from .cli_patch import mod, patch
+from .cli_report import report
 from .cli_search import search
 
 
@@ -280,6 +281,7 @@ TOOLS = {  # the tool commands (the dynamic and patching arms, survey, analyze, 
     "sanitize": _sanitize,
     "survey": _survey,
     "search": search,
+    "report": report,
     "capture": capture,
     "dump": runtime,
     "trace": runtime,

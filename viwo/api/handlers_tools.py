@@ -15,6 +15,7 @@ from viwo.core.steps import tell
 from viwo.core.survey import survey
 
 from .app import App, existing, failure, path_param, safe
+from .handlers_report import workspace_report
 
 
 def survey_library(app: App, d: dict) -> dict:
@@ -107,11 +108,37 @@ def repack_workspace(app: App, d: dict) -> dict:
     return app.locked_job("repack", folder, run, writes=False)
 
 
+def _after_update(app: App, d: dict) -> dict:
+    """{gamePath, out, status} whether the game changed since the copy's sets were applied;
+    {gamePath, out, update, plan?} each patch found again by its pattern, then (no plan) the
+    copy rebuilt from the game and patched, as a job (doc 18.8 UPDATE)."""
+    from viwo.core import patch_update
+
+    game, out = existing(d, "gamePath", "Game folder"), existing(d, "out", "Patched copy")
+    for given in (game, out):
+        if isinstance(given, dict):
+            return given
+    if d.get("status"):
+        return safe(lambda: {"success": True, **patch_update.status(game, out)})
+    if d.get("plan"):
+        return safe(lambda: {"success": True, **patch_update.plan_update(app.rt, game, out)})
+    if isinstance(refused := safe(lambda: guarded(game, out, "patched copy")), dict):
+        return refused
+
+    def run(sink, cancel) -> dict:
+        return {"success": True, **patch_update.update(app.rt, game, out, sink)}
+
+    return app.locked_job("patch", out, run, game=game)
+
+
 def apply_patch_set(app: App, d: dict) -> dict:
     """POST /api/patch {gamePath, patchSet, out, plan}: check (plan) or apply a T1 patch set
-    into a patched copy (job kind patch)."""
+    into a patched copy (job kind patch); {status} / {update} act on an existing copy after a
+    game update."""
     from viwo.core import patchsets
 
+    if d.get("status") or d.get("update"):
+        return _after_update(app, d)
     game, set_path = (
         existing(d, "gamePath", "Game folder"),
         existing(d, "patchSet", "Patch set", False),
@@ -202,6 +229,7 @@ TOOL_POST: dict[str, Callable[[App, dict], Any]] = {
     "/api/preflight": run_preflight,
     "/api/preflight/install": install_dependency,
     "/api/survey": survey_library,
+    "/api/report": workspace_report,
     "/api/repack": repack_workspace,
     "/api/patch": apply_patch_set,
     "/api/mod": mod_package,

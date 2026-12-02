@@ -12,6 +12,8 @@ from viwo.contracts.pipeline import (
 )
 from viwo.core.capture.policy import CONFIRMATION, DEFAULT_AUTO
 
+from .cli_patch import patch_command
+
 EPILOG = """examples:
   viwo survey D:/Games                 what can be pulled from each game (read-only)
   viwo extract D:/Games/Foo --workspace out/foo
@@ -173,17 +175,6 @@ def guide_commands(command) -> None:
     rb.add_argument("--workspace", type=Path, help="the workspace the steps run in (to run)")
     rb.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="game=...")
     rb.add_argument("--from", dest="start", type=int, default=1, help="the step to start at")
-
-
-def patch_command(command) -> None:
-    """viwo patch (T1): byte and AOB patches into a marked patched copy."""
-    pt = command("patch", "apply a patch set (*.patch.json) to a patched copy of the game (T1)")
-    pt.add_argument("game", type=Path, help="the game folder (read-only)")
-    pt.add_argument("patchset", type=Path, help="the patch set file")
-    pt.add_argument(
-        "--out", type=Path, help="the patched copy (an existing one is patched in place)"
-    )
-    pt.add_argument("--plan", action="store_true", help="only check where each patch lands")
 
 
 def mod_command(command) -> None:

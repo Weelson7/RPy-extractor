@@ -4,6 +4,22 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.42.0 (2026-12-02)
+Two of the capability gaps parked in `todo.md` (section C).
+- **Workspace report** (doc 6.8; `core/report.py`): `viwo report WORKSPACE`, `POST /api/report`
+  and WORKSPACE > REPORT write one readable page into `.reports/`: what came out (by type, by
+  unpacker), what can go back into the game and how (a loose file, a member its container's
+  packer rewrites, a decoded view its encoder writes back) against what is one way and why, what
+  can be read as code or patched (the analysis targets with their tools), and everything the run
+  said or that stopped it. It only reads the run record, the provenance map and the bindings.
+- **Patch sets after a game update** (doc 18.8 UPDATE; `core/patch_update.py`): a patched copy
+  now remembers what was applied to it. `viwo patch GAME --status --out COPY` says whether the
+  game changed since; `--update --plan` finds each patch again by its AOB pattern in the new
+  version and says `same`, `moved` (from where to where) or `lost` (why); `--update` rebuilds
+  the copy from the game and applies the sets again, and writes nothing when one patch is lost.
+  The same through `POST /api/patch {status | update}` and PATCHES > GAME UPDATED?, FIND AGAIN,
+  RE-APPLY.
+
 ## 1.41.2 (2026-12-02)
 The UI findings and the isolation re-check (`todo.md` A4, A4b).
 - **Narrow windows** (SQC-UI-02): at 1024 px no view, rail or table scrolls sideways and no label

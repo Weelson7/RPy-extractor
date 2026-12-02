@@ -91,6 +91,20 @@ Expected: 1: both entries `overlap` with `patches 1 (0x7bf39-0x7bf3a) and 2 (0x7
 the same bytes` (the file name's case does not matter), `ok: false`. 2: `mismatch` with `pattern
 matches 127707 times (needs exactly one)`.
 
+## SQC-PAT-08 (P0) A patch set after a game update
+
+Steps:
+1. After SQC-PAT-01 (the copy `C:\sqc\_ws\first` holds `cd.patch.json`): `viwo --json patch <game> --status --out C:\sqc\_ws\first`.
+2. Copy the game to `C:\sqc\game-v3` and insert 16 bytes before the patched place of its `chocolate-doom.exe` (any hex editor, or `python -c` with `bytearray.insert`); `viwo --json patch C:\sqc\game-v3 --status --out C:\sqc\_ws\first`; then `--update --plan`; then `--update`.
+3. Overwrite the patched place of `C:\sqc\game-v3`'s exe with zeros; `--update --plan`; `--update`.
+
+Expected: 1: `sets[0].state: "current"`, `changed: false`. 2: status `game changed` naming the
+exe; the plan `moved: 1` with `was` and `now` 16 apart, `ok: true`, nothing written; the update
+`applied: 1`, `verified: true`, the copy's exe patched at the new offset, the warning that the
+copy was rebuilt, and the game's exe untouched. 3: plan `lost: 1` with the reason, `ok: false`;
+the update `viwo: failed: the patches cannot all be found in this version: ...`, hint `nothing
+was written`, the copy unchanged.
+
 ## SQC-PAT-07 (P1) PATCHES + MODS view
 
 Preconditions: `viwo serve`.
@@ -118,3 +132,4 @@ mismatch message, `code: failed`. 4: the labels follow the action (`MOD ZIP`, `M
 | SQC-PAT-05 | PASS | 1.41.0 | steps as on 2026-11-23. The case seen beyond the steps (two mods writing the same bytes, the later declaring `--after`) now applies: the later one's bytes win, the earlier one's other changes stay, state `over`; a mod made for another version is refused before the copy is made (`nothing was written`). Unit-tested (`tests/test_mods.py`), not re-run on Chocolate Doom | agent | 2026-12-02 |
 | SQC-PAT-06 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-PAT-07 | PASS (steps 1-3) / NOT RUN (step 4) | 1.36.0+search+apk (unreleased) | steps 1-3 in headless Edge; step 4 needs eyes (labels only) | agent | 2026-11-23 |
+| SQC-PAT-08 | PASS (fixture) | 1.42.0 | on the PE fixture of `tests/test_patch_update.py`: `current`; after 16 bytes inserted `game changed`, plan `moved` 0x210 -> 0x220, update `applied: 1`, `verified`, the copy patched at 0x220, the game untouched; after the place was zeroed `lost: 1` and `nothing was written`. Not run on Chocolate Doom | agent | 2026-12-02 |

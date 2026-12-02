@@ -33,7 +33,9 @@ function mount(root) {
         panel(`${code("patches")}.A`, "PATCH SET", badge("PATCHED COPY", "ok"),
           h("label", { class: "lbl", for: "pt-set" }, "PATCH SET FILE"), h("div", { class: "row" }, el.set, pickFile(el.set, "patchSet")),
           h("label", { class: "lbl", for: "pt-out" }, "PATCHED COPY (AN EXISTING ONE IS PATCHED IN PLACE)"), h("div", { class: "row" }, el.out, browseBtn(el.out, (p) => pref("patchOut", p))),
-          h("div", { class: "row" }, btn("CHECK", () => patch(true), ""), btn("APPLY", () => patch(false), "primary"))),
+          h("div", { class: "row" }, btn("CHECK", () => patch(true), ""), btn("APPLY", () => patch(false), "primary")),
+          h("p", { class: "note" }, "After a game update: a patched copy remembers its sets. GAME UPDATED? compares the game with what the copy was made from; FIND AGAIN locates each patch by its signature in the new version (same, moved or lost); RE-APPLY rebuilds the copy from the game and applies them again."),
+          h("div", { class: "row" }, btn("GAME UPDATED?", () => after({ status: true }), "sm"), btn("FIND AGAIN", () => after({ update: true, plan: true }), "sm"), btn("RE-APPLY", () => after({ update: true }), "sm"))),
         panel(`${code("patches")}.B`, "MOD PACKAGE", seg([["check", "CHECK"], ["pack", "PACK"], ["apply", "APPLY"]], S.action, (v) => { S.action = v; pref("modAction", v); modLabels(); }, { class: "seg sm" }),
           el.modsLbl, h("div", { class: "row" }, el.mods, pickFile(el.mods, "modZips")),
           el.copyLbl, h("div", { class: "row" }, el.copy, browseBtn(el.copy, (p) => pref("modCopy", p))),
@@ -94,6 +96,10 @@ const patch = (plan) => (!plan && !el.out.value.trim()
   ? toast("Pick the patched copy folder APPLY writes into (CHECK only reads the game).", "warn")
   : job("patch", () => api.patch({ gamePath: el.game.value.trim(), patchSet: el.set.value.trim(),
   out: plan ? "" : el.out.value.trim(), plan }), plan ? "PATCH CHECK" : "PATCH APPLY"));
+
+/** The copy's own sets against the game as it is now (doc 18.8 UPDATE). */
+const after = (what) => (!el.out.value.trim() ? toast("Pick the patched copy first.", "warn")
+  : job("patch", () => api.patch({ gamePath: el.game.value.trim(), out: el.out.value.trim(), ...what }), "PATCH UPDATE"));
 
 const mod = () => job("mod", () => api.mod({ action: S.action, gamePath: el.game.value.trim(), copy: el.copy.value.trim(),
   mods: el.mods.value.split(",").map((m) => m.trim()).filter(Boolean), mod: el.mods.value.split(",")[0].trim(), name: el.name.value.trim() }),

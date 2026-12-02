@@ -162,6 +162,13 @@ analyzer when the remembered one is not listed); ANALYZE in the bar runs the pic
 says why it waits (enter the game folder, list the targets, analysis is off, pick a target, no
 analyzer for it yet); CANCEL joins it while a run goes. A target's extra slots (EMULATE,
 SOLVE...) and CONTINUE IN GHIDRA stay on its row; VERSION DIFF keeps its COMPARE.
+WORKSPACE > REPORT (doc 6.8) writes the workspace's report (what came out, what can go back into
+the game and how, what is one way and why, what stopped) into `.reports/` and shows it under the
+totals, with OPEN for the file.
+PATCHES + MODS > PATCH SET, after a game update (doc 18.8 UPDATE): GAME UPDATED? compares the game
+with what the copy was made from, FIND AGAIN lists each patch as same, moved or lost, RE-APPLY
+rebuilds the copy from the game and applies its sets again.
+
 SEARCH (doc 6.7): WHERE takes a folder or one file (THE WORKSPACE, THE GAME fill it), WHAT
 picks TEXT (ANY CASE), NUMBER (the integer widths) or BYTES and the caps; SEARCH in the bar says
 why it waits (where, what, a search running). HITS lists file, offset, the encoding, the

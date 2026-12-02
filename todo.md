@@ -134,7 +134,7 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   the actual constant/instruction via string-xref (the analysis arm) feeding `patch.sig`. The
   machinery exists (`patch.bytes`/`patch.sig`/disasm); the glue from a name to the immediate is
   manual (the FDM last step). Analysis-heavy.
-- **[File-medium] Patch portability and re-apply after update.** Export a patch as an AOB-signature
+- [x] (1.42.0) **Patch portability and re-apply after update.** Export a patch as an AOB-signature
   recipe; when the app updates, re-locate by signature and re-apply, or warn that it moved.
   `signature()` exists but there is no user flow or update watch.
 
@@ -143,7 +143,7 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   no dex decompiler is pinned; no Android IL2CPP analysis target.
 
 ### "Understand / trust what happened"
-- **[Maybe] A user-facing per-run report.** "Here's what I found, what is editable vs one-way,
+- [x] (1.42.0) **A user-facing per-run report.** "Here's what I found, what is editable vs one-way,
   what is patchable, what hit a wall." Partly covered by `survey` + the ASSETS plan + run records,
   but not as one readable summary.
 

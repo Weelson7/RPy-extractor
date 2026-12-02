@@ -222,5 +222,8 @@ def apply(rt, game: Path, set_path: Path, target: Path, say=None) -> dict:
     export(game, patch_set, report, target / MARKER, name)
     write_atomic(target / MARKER / f"{name}.report.json", json.dumps(report, indent=2))
     shutil.copy2(set_path, target / MARKER / Path(set_path).name)  # the set travels with the copy
+    from .patch_update import record  # what was applied, for the update check (doc 18.8)
+
+    record(game, target, name, report)
     tell(say, f"Patched copy ready: {len(report['results'])} patch(es)", "patch")
     return report

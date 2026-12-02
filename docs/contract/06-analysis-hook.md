@@ -182,3 +182,28 @@ only reads, takes no workspace lock and runs nothing.
 API: `POST /api/search {target, kind: text|number|bytes, value, ignoreCase?, widths?, perFile?,
 maxHits?, context?, signatures?}` -> the report plus `jobId` (`viwo/api/handlers_search.py`);
 also `POST /api/jobs {kind: "search"}` and a runbook step. CLI: `viwo search` (doc 12.4).
+
+## 6.8 Workspace report
+
+"What happened, and what can I do with it" in one page (`viwo/core/report.py`,
+`report_text.py`). It reads the newest extraction's run record, the provenance map and the
+bindings, and nothing else; it runs no tool and changes no file but its own.
+
+| Section | What it says | From |
+|---------|--------------|------|
+| head | the game, the workspace, when and by which ViWo it was extracted, the engine plugins with their confidence | run record |
+| What came out | files in the workspace, archives unpacked of those found, counts by type and by unpacker | run record |
+| What you can change | per type folder, how many files can go back into the game and how many are one way; each way and each reason once, with its count | provenance + bindings |
+| What can be read as code or patched | every analysis target (doc 6.1) with the tool bound for its kind, or that none is | plugins + bindings |
+| What the run said, and what stopped | every warning of the run, each plugin's error, each slot of the run's plugins with no tool | run record + bindings |
+
+A file **can go back** when it is a loose game file (replaced in the patched copy), a member
+whose container has a bound packer, or a decoded view whose slot encodes and whose source can go
+back (doc 18). It is **one way** otherwise, with the reason: an export, a decoder that only
+reads (its `one_way` text), a container with no packer or whose packer has no tool. When the
+game folder is gone, nothing can go back (the patched copy is made from it) and that is said.
+
+Surfaces: `viwo report WORKSPACE [--no-save]` (doc 12.4), `POST /api/report {}` on the active
+workspace (answers the data, the text and where it was saved), WORKSPACE > REPORT. The text is
+Markdown, saved as `<workspace>/.reports/report-<stamp>.md` with its data beside it
+(`.json`); `--no-save` prints only.

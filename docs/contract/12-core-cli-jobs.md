@@ -71,7 +71,7 @@ code     invalid_request | not_found | busy | unavailable | needs_key | needs_de
   that is off); `needs_decision` asks for a choice (re-extraction, capture confirmation).
 - `internal` is a programming error: the trace goes to the log, never into the response.
 
-## 12.4 CLI (`viwo/cli.py`, `cli_args.py`, `cli_arms.py`, `cli_check.py`, `cli_extra.py`, `cli_dynamic.py`, `cli_patch.py`, `cli_search.py`, `cli_lock.py`, `cli_format.py`)
+## 12.4 CLI (`viwo/cli.py`, `cli_args.py`, `cli_arms.py`, `cli_check.py`, `cli_extra.py`, `cli_dynamic.py`, `cli_patch.py`, `cli_search.py`, `cli_report.py`, `cli_lock.py`, `cli_format.py`)
 
 Commands are grouped by arm; `viwo -h` lists them, `viwo <arm>` lists one arm, and
 `viwo <arm> <command> ...` is the same as `viwo <command> ...`.
@@ -84,6 +84,7 @@ Commands are grouped by arm; `viwo -h` lists them, `viwo <arm>` lists one arm, a
 | static | `replay RECORD --workspace W [--on-existing ...] [--option ...]` | re-run a run record (secrets asked again) |
 | static | `unpack ARCHIVE --out DIR [--slot SLOT] [--backend main\|spare\|ID] [--option ...]` | one archive (nested too; `--slot` forces one slot, no nesting) |
 | static | `search TARGET (--text S \| --number N \| --bytes "48 8B ?? 05") [-i] [--widths 2,4,8] [--workspace W] [--max-hits N] [--per-file N] [--context N] [--signatures N]` | find a string, a number or a byte pattern in a workspace, a game folder or one file, read-only; each hit with its context, PE section/RVA/VA and a unique AOB; the report into `<W>/.search/` (doc 6.7) |
+| static | `report WORKSPACE [--no-save]` | what the newest extraction found, what can go back into the game and how, what is one way and why, what stopped (doc 6.8); saved under `.reports/` |
 | static | `sanitize WORKSPACE [--recipe ID] [--apply] [--undo TOKEN]` | cleanup plan, apply, undo; recipes of phases 1-3, a lossy one applied only when named (doc 5) |
 | static | `analyze GAME [--list] [--workspace W --target KEY] [--slot SLOT] [--set KEY=VALUE] [--open [HANDOFF]] [--timeout S]` | static analysis (doc 6) |
 | static | `diff OLD NEW [--out DIR]` | function-level diff of two analyses |
@@ -95,6 +96,7 @@ Commands are grouped by arm; `viwo -h` lists them, `viwo <arm>` lists one arm, a
 | dynamic | `record --workspace W [--seconds S]` | system sound to WAV |
 | patching | `repack WORKSPACE [--out DIR] [--plan] [--mode M] [--option plugin.key=value ...]` | patched copy with the edited files (doc 18); options as extract takes them, secrets too |
 | patching | `patch GAME PATCHSET [--out DIR] [--plan]` | apply a patch set to a patched copy |
+| patching | `patch GAME --status --out COPY`, `patch GAME --update [--plan] --out COPY` | after a game update: did the game change since the copy's sets were applied; each patch found again by its pattern, the copy rebuilt and patched (doc 18.8 UPDATE) |
 | patching | `mod pack\|check\|apply GAME MOD... [--copy DIR] [--name N] [--requires A,B] [--after A,B]` | mod packages |
 | patching | `isolate [list \| start \| status \| pause \| resume \| snapshot \| rollback \| locate \| dump \| patch \| undo \| deploy \| restore \| stop \| EXE] [--tier T] [--image I] [--domain D] [--kvmi-socket S] [--exe E] [--patchset P] [--base ADDR] [--name N] [--process NAME\|PID] [--program] [--wait S] [--hold S] [--guest-dir DIR] [--guest-user U] [--gpu] [--snapshot] [--memory MB] [--cpus N] [--network] [--headless] [--halted] [--accel A] [--fresh] [--efi] [--share DIR] [--pid N] [--list] --workspace W` | T4 isolation session (doc 11.8): no action lists the tiers; `start` boots a guest (or attaches a T3 domain) and holds it; the other actions rejoin it from another terminal (`locate` finds a program inside the guest, `dump --program` writes its modules); an executable instead of an action is the one-shot start, patch, close |
 | system | `serve [--host H] [--port P] [--no-browser]` | web UI (also `python Start.py`) |

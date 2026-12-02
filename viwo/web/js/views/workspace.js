@@ -1,6 +1,6 @@
 // WORKSPACE: extension groups (kept / trashed), group actions, retain-selected, clear trash.
 import { api } from "../api.js";
-import { h, btn, panel, badge, viewHead, empty, errorBox, toast, toastErr, confirmBox, busy, fmtNum, bus, emit, stat, goBtn, openBtn } from "../ui.js";
+import { h, fill, btn, panel, badge, viewHead, empty, errorBox, toast, toastErr, confirmBox, busy, fmtNum, bus, emit, stat, goBtn, openBtn } from "../ui.js";
 import { withSkeleton } from "../progress.js";
 
 const S = { status: null, selected: new Set() };
@@ -14,10 +14,22 @@ function mount(root) {
   root.append(
     viewHead(code("workspace"), "WORKSPACE", "Your extracted files, grouped by file type. Trash a whole type you do not need; it stays recoverable until you delete it or clear the trash.",
       btn("REFRESH", (e) => busy(e.currentTarget, load), "ghost"),
+      btn("REPORT", (e) => busy(e.currentTarget, report), "ghost"),
       btn("OPEN FOLDER", () => (bus.ws?.path ? openBtn(bus.ws.path).click() : toast("No workspace yet.", "warn")), "ghost")),
     el.totals,
+    el.report = h("div", {}),
     el.panel = panel(`${code("workspace")}.A`, "FILE TYPES", h("div", { class: "row" }, el.retain, el.clear), el.body));
   bus.addEventListener("workspace", (e) => { if (e.detail?.switched) S.status = null; if (!root.hidden) load(); });
+}
+
+/** What the newest extraction found, what can go back, what stopped: written into the workspace
+ * (`.reports/`) and shown here as it is written. */
+async function report() {
+  try {
+    const res = await api.report();
+    fill(el.report, panel(`${code("workspace")}.B`, "REPORT", openBtn(res.report), h("pre", { class: "log" }, res.text)));
+    el.report.scrollIntoView({ block: "nearest" });
+  } catch (err) { fill(el.report, errorBox(err, "NO REPORT")); }
 }
 
 async function load() {

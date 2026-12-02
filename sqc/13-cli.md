@@ -193,6 +193,19 @@ Expected: `Diagnostics bundle written: C:\sqc\diag.zip (secrets stripped)`; memb
 `slots.json`, `tools.json`, `logs/viwo-<date>.log`; `qt-resources` on a non-Qt binary answers
 `carved: 0`, `names: []`, exit 0.
 
+## SQC-CLI-19 (P1) `viwo report`
+
+Steps: extract the Ren'Py fixture (`viwo extract C:\sqc\renpy\game --workspace C:\sqc\_ws\rep
+--on-existing replace`); `viwo report C:\sqc\_ws\rep`; `viwo --json report C:\sqc\_ws\rep
+--no-save`; `viwo report C:\sqc\_empty`.
+
+Expected: five sections (`# ViWo report`, `What came out`, `What you can change`, `What can be
+read as code or patched`, `What the run said, and what stopped`); the four files `can go back`
+(`a loose game file, replaced in the patched copy`, `written back into its container by
+pack.rpa`); the skipped `../escape.txt` under what the run said; `Saved: ...\.reports\report-<stamp>.md`
+with a `.json` beside it. `--no-save` answers the data and writes nothing. A folder with no run
+record: `viwo: not_found: no extraction run record: extract into this workspace first`, exit 1.
+
 ## Results
 
 | ID | Result | Version | Notes | Tester | Date |
@@ -215,3 +228,4 @@ Expected: `Diagnostics bundle written: C:\sqc\diag.zip (secrets stripped)`; memb
 | SQC-CLI-16 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-CLI-17 | PASS | 1.36.0+search+apk (unreleased) | `tests.test_sealed` OK (1 test) | agent | 2026-11-23 |
 | SQC-CLI-18 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
+| SQC-CLI-19 | PASS | 1.42.0 | Ren'Py fixture: the five sections, `4 file(s) can go back`, the escape warning, saved under `.reports\`; `--no-save` wrote nothing; a folder with no record: `not_found`, exit 1 | agent | 2026-12-02 |

@@ -8,6 +8,7 @@ STATIC = (
     "replay",
     "unpack",
     "search",
+    "report",
     "sanitize",
     "analyze",
     "diff",

@@ -140,6 +140,9 @@ left, by cause:
   read but not repacked. No Python or Java class decompiler is pinned (bytecode only). Free
   Download Manager's connection cap is native (the `MaxConnectionsPerServerLimit` setting), so
   the full proof is a `patch.bytes` binary patch located with the disassembler (not run here).
+- The workspace report (doc 6.8) and patch sets after a game update (doc 18.8 UPDATE) are
+  tests-only: the report has run on fixture workspaces, the update on a PE fixture whose code
+  was moved and then removed; neither on a real game or a real update.
 - Content search (doc 6.7) is tests-only: not yet run on a real game folder or workspace. It
   reads one file at a time (no worker pool: the matching holds the GIL); a UTF-16 needle also
   matches at odd offsets (raw bytes, no alignment rule); no accent folding in any-case text.
