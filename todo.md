@@ -158,11 +158,11 @@ Sharing patches and community scripts tie to the **indexes repo, which is owner/
 ## D. Found while fixing section A (2026-12-02)
 
 ### Isolation (SQC-ISO, on 1.40.2)
-- [ ] **A VirtualBox rollback orphans the VM when `viwo isolate start` holds the session**
+- [x] (1.44.1) **A VirtualBox rollback orphans the VM when `viwo isolate start` holds the session**
   (SQC-ISO-10): the holder takes the power-off for the guest ending and forgets the session; a
-  `stop` racing the holder crashed it with a PermissionError. In progress.
-- [ ] **A QEMU start fails now and then with `busy` and leaves its QEMU running** (SQC-ISO-11,
-  -18): the QMP greeting can take longer than the client waits (UEFI on TCG). In progress.
+  `stop` racing the holder crashed it with a PermissionError.
+- [x] (1.44.1) **A QEMU start fails now and then with `busy` and leaves its QEMU running** (SQC-ISO-11,
+  -18): the QMP greeting can take longer than the client waits (UEFI on TCG).
 - [ ] **A VirtualBox guest in real mode cannot be patched** (SQC-ISO-10): the gdb stub's
   registers are unreadable there (`vbox_session._cpu`); long-mode guests work.
 - [ ] Small: `restore` with nothing kept answers `restored: []` without a reason; the UI's DUMP

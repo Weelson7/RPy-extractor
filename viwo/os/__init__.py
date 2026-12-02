@@ -7,6 +7,7 @@ from viwo.contracts.errors import ViwoError
 from viwo.contracts.os import OS
 
 from ._started import pid_started  # noqa: F401  (the workspace lock's owner identity)
+from ._tcp import loopback_peers  # noqa: F401  (who holds a loopback control channel)
 from .linux import LinuxOS
 from .windows import WindowsOS
 

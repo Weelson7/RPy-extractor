@@ -14,7 +14,7 @@ from pathlib import Path
 from viwo.contracts.errors import ViwoError
 
 from .. import patchsets
-from . import atomic_write, guest, live
+from . import atomic_write, guest, live, transit
 
 HEADERS = (b"MZ", b"\x7fE")  # the first bytes of a PE and of an ELF image
 SNAPSHOT = "pre-patch"
@@ -113,7 +113,8 @@ def _exited(session, view: dict, back_to: tuple[str, Path], log) -> dict:
     if guest.present(session, view):
         return {}
     snapshot, journal = back_to
-    back = session.rollback(snapshot)
+    with transit.down(journal.parent, "rollback"):  # not an end to whoever holds the session
+        back = session.rollback(snapshot)
     log(f"{guest.main(view)} exited after the patch; the guest is back at {snapshot}"
         if back.ok else f"{guest.main(view)} exited after the patch; rollback failed: "
         f"{back.error}", "warn" if back.ok else "error")  # fmt: skip

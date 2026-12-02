@@ -4,6 +4,23 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.44.1 (2026-12-02)
+Two isolation defects found by the SQC pass (todo.md section D), both reproduced first.
+- **A rollback no longer orphans a held session.** A `viwo isolate start` holding a session
+  keeps holding when a rollback, from any terminal, the server or a patch, powers the guest off
+  and starts it again (`core/isolation/transit.py` marks a take-down under way); actions sent in
+  that gap answer `busy` instead of dropping the session. When the guest ends or is stopped the
+  holder closes it, unregisters the VirtualBox VM and removes the record without a traceback,
+  also when a `stop` from elsewhere tidies up at the same moment. A `start` over a VirtualBox
+  VM left registered by an earlier session clears it and says so; a rollback to an unknown
+  snapshot is refused before the VM is powered off.
+- **A QEMU start no longer fails now and then with `busy`, leaving its QEMU running.** ViWo
+  tells "still starting" (UEFI, TCG, a loaded host: waited for up to 60 s, said while it lasts),
+  "another client holds the channel" (answered at once, from the host's own TCP table,
+  `os/_tcp.py`) and "QEMU exited" apart, on QMP and on the gdb stub. Whatever a failed start
+  had launched (QEMU, a VirtualBox VM) is stopped and no session record is left; the record is
+  written whole.
+
 ## 1.44.0 (2026-12-02)
 A fourth capability gap parked in `todo.md` (section C).
 - **From words to the instruction** (doc 6.10; `core/refs.py`, `refs_code.py`, `refs_image.py`):

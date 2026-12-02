@@ -6,11 +6,29 @@ driver or evasion code (CLAUDE.md), and it needs no gdb binary located on this h
 import socket
 import time
 
+from viwo.os import loopback_peers
+
 NUL = chr(0)  # VirtualBox ends a memory reply with one
+ANSWER = 10.0  # seconds a stub may take to answer one packet
 
 
 class GdbError(Exception):
     """A gdbstub error reply (`Enn`) or a framing fault."""
+
+
+class GdbBusy(GdbError):
+    """Another client (a debugger, another action) holds the stub, which serves one at a time."""
+
+
+def _held(port: int, sock: socket.socket | None = None) -> None:
+    """A stub serves one client and queues the next unanswered (or refuses it once its one-place
+    queue is full): the host's TCP table says at once whether someone else is connected, instead
+    of a silence read as a slow stub or a refusal read as a stub that is gone."""
+    mine = sock.getsockname()[1] if sock is not None else 0
+    if any(p != mine for p in loopback_peers(port) or []):
+        raise GdbBusy(
+            f"another client (a debugger, another action) holds the gdbstub (port {port})"
+        )
 
 
 def _checksum(data: str) -> str:
@@ -48,14 +66,23 @@ class GdbClient:
         while True:
             try:
                 sock = socket.create_connection((host, port), timeout=5.0)
-                sock.settimeout(10.0)
-                client = cls(sock)
-                client._settle()
-                return client
+                break
             except OSError:
+                if host == "127.0.0.1":
+                    _held(port)  # refused while someone is connected: busy, at once
                 if time.monotonic() >= end:
                     raise
                 time.sleep(0.2)
+        try:
+            if host == "127.0.0.1":
+                _held(port, sock)
+            sock.settimeout(ANSWER)
+            client = cls(sock)
+            client._settle()
+            return client
+        except BaseException:
+            sock.close()
+            raise
 
     def _settle(self) -> None:
         """Take the stop reply some stubs (VirtualBox) send unasked when a client connects."""
@@ -67,11 +94,14 @@ class GdbClient:
             pass
         finally:
             self._buf.clear()
-            self._sock.settimeout(10.0)
+            self._sock.settimeout(ANSWER)
 
     def _read(self, n: int) -> bytes:
         while len(self._buf) < n:
-            chunk = self._sock.recv(4096)
+            try:
+                chunk = self._sock.recv(4096)
+            except socket.timeout as exc:
+                raise GdbError(f"the gdbstub did not answer within {ANSWER:g} s") from exc
             if not chunk:
                 raise GdbError("the gdbstub closed the connection")
             self._buf.extend(chunk)

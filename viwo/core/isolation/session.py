@@ -4,7 +4,8 @@ stop) rejoins it from the record the session left in the workspace
 (`.runtime/isolation/session.json`: the tier and what its backend needs to reach the guest
 again). So a session outlives the call that started it and is driven the same way from the CLI
 and the API. One session per workspace. The guest process belongs to whoever started it: the
-`viwo isolate start` that holds it, or the server. `locate` finds a program inside the guest
+`viwo isolate start` that holds it, or the server; a rollback that powers the guest off and on
+is a take-down (core.isolation.transit), not its end. `locate` finds a program inside the guest
 (core.isolation.guest): later patches and undo go through that process's address space."""
 
 import json
@@ -19,7 +20,7 @@ from viwo.contracts.types import Outcome
 from .. import patchsets
 from ..context import core_context
 from ..pipeline.guard import outside_games
-from . import coldguest, guest, live, patching
+from . import coldguest, guest, live, patching, transit
 from .qemu_session import NAME
 
 ACTIONS = (
@@ -99,14 +100,30 @@ def start(rt, req: IsolateRequest, say=None, up: str = HELD):
     session = backend.start(target, ctx, snapshot=req.snapshot)
     if isinstance(session, Outcome):
         _raise(session, f"{backend.backend_id} could not start")
-    record = {"tier": backend.backend_id, **session.record()}
-    guest.drop(folder(req.workspace))  # a process located in an earlier guest is not this one
-    (folder(req.workspace) / "journal.jsonl").unlink(missing_ok=True)  # nor its edits
-    _record(req.workspace).parent.mkdir(parents=True, exist_ok=True)
-    _record(req.workspace).write_text(json.dumps(record, indent=1), encoding="utf-8")
-    session.release()
+    try:
+        record = _keep(req.workspace, {"tier": backend.backend_id, **session.record()})
+        session.release()
+    except BaseException:  # the guest it started does not outlive a start that failed
+        _record(req.workspace).unlink(missing_ok=True)
+        session.close()
+        raise
     ctx.log(up, "info")
     return {"started": True, **record}, session
+
+
+def _keep(workspace: Path, record: dict) -> dict:
+    """Write the session's record whole (a temporary file replaced into place)."""
+    guest.drop(folder(workspace))  # a process located in an earlier guest is not this one
+    (folder(workspace) / "journal.jsonl").unlink(missing_ok=True)  # nor its edits
+    path = _record(workspace)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    try:
+        part.write_text(json.dumps(record, indent=1), encoding="utf-8")
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)  # nothing half-written stays
+    return record
 
 
 def drive(rt, req: IsolateRequest, patchset: Path | None = None, base: int = 0, say=None) -> dict:
@@ -132,20 +149,33 @@ def session_tier(workspace: Path) -> str:
         return ""
 
 
+def _load(workspace: Path) -> dict | None:
+    try:
+        record = json.loads(_record(workspace).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
+
+
 def _rejoin(rt, workspace: Path, say, missing_ok: bool = False):
     """(session, record) of the workspace's running session; a record whose guest has gone is
-    removed and said."""
-    path = _record(workspace)
+    removed and said. A guest another call is taking down and bringing back (a rollback) has
+    not gone: that is `busy`, and the record stays."""
+    record = _load(workspace)
     try:
-        record = json.loads(path.read_text(encoding="utf-8"))
-        backend = _backend(rt, str(record["tier"]))
-    except (OSError, ValueError, KeyError, ViwoError):
-        record = backend = None
+        backend = _backend(rt, str(record["tier"])) if record else None
+    except (KeyError, ViwoError):
+        backend = None
     session = None
     if backend is not None:
         session = backend.reattach(record, _context(rt, workspace, record["tier"], say))
     if session is None or isinstance(session, Outcome):
-        path.unlink(missing_ok=True)
+        if record is not None and (what := transit.underway(folder(workspace))):
+            hint = "try again when it is done"
+            raise ViwoError(
+                "busy", f"the session's guest is in a {what} by another call", hint=hint
+            )
+        transit.drop(_record(workspace))
         if missing_ok:
             return None
         why = session.error if isinstance(session, Outcome) else "none was started here"
@@ -153,11 +183,36 @@ def _rejoin(rt, workspace: Path, say, missing_ok: bool = False):
     return session, record
 
 
-def forget(workspace: Path) -> None:
-    """The guest has ended: drop the record so the next start is not refused."""
-    _record(workspace).unlink(missing_ok=True)
-    guest.drop(folder(workspace))
-    (folder(workspace) / "journal.jsonl").unlink(missing_ok=True)
+def forget(workspace: Path) -> list[str]:
+    """The guest has ended: drop the record so the next start is not refused. Another process
+    may be doing the same at that moment (a `stop` and the terminal holding the session); what
+    could not be removed is returned, to be said."""
+    where = folder(workspace)
+    files = (_record(workspace), where / guest.VIEW, where / "journal.jsonl")
+    return [str(path) for path in files if not transit.drop(path)]
+
+
+def held(session, workspace: Path) -> bool:
+    """Whether the guest of a held session still runs. A take-down under way (a rollback that
+    powers the guest off and starts it again, from any process) is not an end; the guest is
+    looked at once more after the marks, for one that ended between the two looks."""
+    if session.alive():
+        return True
+    return bool(transit.active(folder(workspace))) or session.alive()
+
+
+def end(session, workspace: Path) -> list[str]:
+    """Tidy up after a held session ended: the guest closed (on VirtualBox: powered off and
+    unregistered) and its record dropped, unless the record now names a newer session (one
+    started after a `stop` from elsewhere: not this holder's). What was left is returned."""
+    record = _load(workspace)
+    mine = json.loads(json.dumps({"tier": (record or {}).get("tier"), **session.record()}))
+    if record is not None and record != mine:
+        return []
+    session.close()
+    left = forget(workspace)
+    wall = session.wall()
+    return [*left, wall.detail] if wall.blocked else left
 
 
 def _named(session, opt: dict, verb: str) -> dict:
@@ -217,9 +272,10 @@ def act(rt, workspace: Path, action: str, say=None, **opt) -> dict:
     try:
         if action == "stop":
             session.close()
-            forget(workspace)
-            left = session.wall()  # what the tier could not tidy up, said
-            return {**head, "stopped": True, **({"warning": left.detail} if left.blocked else {})}
+            left = forget(workspace)
+            wall = session.wall()  # what the tier could not tidy up, said
+            left += [wall.detail] if wall.blocked else []
+            return {**head, "stopped": True, **({"warning": "; ".join(left)} if left else {})}
         return {**head, **_run(rt, session, workspace, action, {**opt, "say": say})}
     finally:
         session.release()
@@ -231,7 +287,8 @@ def _run(rt, session, workspace: Path, action: str, opt: dict) -> dict:
     if action == "snapshot":
         return _named(session, opt, action)
     if action == "rollback":  # edits the snapshot took back leave the journal
-        done = _named(session, opt, action)
+        with transit.down(folder(workspace), action):  # a guest powered off on purpose
+            done = _named(session, opt, action)
         journal = folder(workspace) / "journal.jsonl"
         return {**done, "journal": live.reconcile(session, journal, _say(rt, workspace, opt))}
     if action == "locate":

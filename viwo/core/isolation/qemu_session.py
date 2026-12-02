@@ -20,7 +20,7 @@ from viwo.os import pid_alive
 from .gdb import GdbClient, GdbError
 from .paging import mode_of
 from .qga import Qga
-from .qmp import QmpBusy, QmpClient, QmpError
+from .qmp import Patience, QmpBusy, QmpClient, QmpError, QmpSlow
 
 HOST = "127.0.0.1"
 GONE = (GdbError, QmpError, OSError)
@@ -44,18 +44,25 @@ class _Physical:
 
 
 class QemuSession(PatchSession):
-    def __init__(self, info: dict, child=None, wait: float = 5.0) -> None:
-        self.info, self._child, self._wait = info, child, wait
+    def __init__(self, info: dict, child=None, wait: float = 5.0, say=None) -> None:
+        self.info, self._child, self._wait, self._say = info, child, wait, say
         self._qmp: QmpClient | None = None
         self._wall = WallReport()
 
     def _q(self) -> QmpClient:
         if self._qmp is None:
             try:
-                self._qmp = QmpClient.connect(HOST, self.info["qmp"], self._wait)
+                self.join(Patience(self.info["qmp"], self._wait, self._say))
             except QmpBusy as exc:
                 raise ViwoError("busy", f"{exc}; try again when the other action is done") from exc
+            except QmpSlow as exc:
+                raise ViwoError("busy", f"{exc}; try again in a moment") from exc
         return self._qmp
+
+    def join(self, patience: Patience) -> None:
+        """Connect QMP; `patience` says how long a silence is waited for and what it means."""
+        self.release()
+        self._qmp = QmpClient.connect(HOST, self.info["qmp"], patience=patience)
 
     def answers(self) -> bool:
         """Whether QEMU's control channel answers (waits up to the session's `wait`)."""
@@ -198,7 +205,7 @@ class QemuSession(PatchSession):
         """Quit QEMU and return once it has exited, so its files are free (Windows locks them)."""
         try:
             self._q().execute("quit")  # QEMU closes the overlay cleanly
-        except GONE:
+        except (*GONE, ViwoError):  # gone, or its channel held: the kill below still ends it
             pass
         self.release()
         end = time.monotonic() + 10.0

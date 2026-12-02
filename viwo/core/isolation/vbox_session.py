@@ -23,7 +23,11 @@ from .gdb import GdbClient, GdbError
 HOST = "127.0.0.1"
 HEXBYTE = re.compile(r"[0-9a-fA-F]{2}")
 REGISTER = re.compile(r"=\s*(?:0x)?([0-9a-fA-F]+)")
-LIVE = ("running", "paused", "stuck", "teleporting", "livesnapshotting")
+LIVE = (
+    "running", "paused", "stuck", "teleporting", "livesnapshotting", "onlinesnapshotting",
+    "starting", "restoring",
+)  # fmt: skip
+WAIT = 30.0  # seconds a power-off, a start or an unregister is waited for
 
 
 def _tail(result) -> str:
@@ -109,7 +113,7 @@ class VBoxSession(PatchSession):
     def physical(self):
         try:
             gdb = GdbClient.connect(HOST, int(self.info["gdb"]), 5.0)
-        except OSError as exc:
+        except (GdbError, OSError) as exc:  # GdbBusy: another client holds the stub
             raise MemoryFault(f"VirtualBox gdb stub: {exc}") from exc
         try:
             yield Console(gdb)
@@ -182,17 +186,37 @@ class VBoxSession(PatchSession):
         """Power off and wait until VirtualBox has let go of the machine (else it is locked)."""
         if self.alive():
             self._run("controlvm", self.vm, "poweroff")
-        end = time.monotonic() + 30.0
+        end = time.monotonic() + WAIT
         while self.state() in (*LIVE, "stopping") and time.monotonic() < end:
             time.sleep(0.3)
 
     def rollback(self, name: str) -> Outcome:
-        """A snapshot is restored with the VM off, then the VM starts from it again."""
+        """A snapshot is restored with the VM off, then the VM starts from it again; it returns
+        once the VM runs. A name VirtualBox does not know is refused before anything stops."""
+        if not self._run("snapshot", self.vm, "showvminfo", name, timeout=60).ok:
+            return Outcome(OutcomeKind.FAILED, error=f"no snapshot {name!r} of {self.vm}")
         self._off()
         restored = self._step("snapshot restore", "snapshot", self.vm, "restore", name)
         if not restored.ok:
             return restored
-        return self._step("startvm", "startvm", self.vm, "--type", self.info.get("type", "gui"))
+        started = self._step("startvm", "startvm", self.vm, "--type", self.info.get("type", "gui"))
+        end = time.monotonic() + WAIT
+        while started.ok and not self.alive() and time.monotonic() < end:
+            time.sleep(0.3)
+        return started
+
+    def unregister(self) -> Outcome:
+        """Unregister the VM (its folder stays). VirtualBox keeps a machine locked for a moment
+        after it powered off, so a refusal is tried again; one another process unregistered
+        meanwhile (a `stop` and the holding terminal tidy up at once) counts as done."""
+        end = time.monotonic() + WAIT
+        while True:
+            gone = self._step("unregistervm", "unregistervm", self.vm)
+            if gone.ok or not self.state():  # no state: VirtualBox no longer knows the VM
+                return Outcome(OutcomeKind.OK)
+            if time.monotonic() >= end:
+                return gone
+            time.sleep(0.5)
 
     def dump(self, out: Path) -> Outcome:
         return self._step("dumpvmcore", "debugvm", self.vm, "dumpvmcore", f"--filename={out}")
@@ -207,6 +231,6 @@ class VBoxSession(PatchSession):
         """Power off and unregister; the VM's folder (its disk, snapshots) stays for the next
         start in this workspace, unless that start asks for a fresh one."""
         self._off()
-        gone = self._step("unregistervm", "unregistervm", self.vm)
-        if not gone.ok:  # said by `stop` (session.act), never dropped
+        gone = self.unregister()
+        if not gone.ok:  # said by `stop` (session.act) and the holder, never dropped
             self._wall = WallReport(Wall.NOT_READY, f"{gone.error}; still registered")

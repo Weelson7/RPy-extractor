@@ -67,16 +67,21 @@ class VirtualBoxPatcher(PatcherBackend):
         info = {"backend": self.backend_id, "vm": vm, "gdb": _free_port(), "since": time.time()}
         info.update(type="headless" if target.headless else "gui", image=str(target.image))
         session = VBoxSession(ctx.os, tool.argv_prefix, info)
-        outcome = _machine(session, target, ctx)
-        if outcome.ok:
-            outcome = session._step("startvm", "startvm", vm, "--type", info["type"])
+        try:
+            outcome = _machine(session, target, ctx)
+            if outcome.ok:
+                outcome = session._step("startvm", "startvm", vm, "--type", info["type"])
+            if outcome.ok:
+                net = "OPEN (NAT, asked for)" if target.network else "closed"
+                ctx.log(f"VirtualBox VM {vm} started; network {net}; gdb stub on loopback", "info")
+                if snapshot and not (made := session.snapshot("base")).ok:
+                    ctx.log(f"VirtualBox base snapshot failed: {made.error}", "warn")
+        except BaseException:  # a copy that fails, an interrupt: nothing stays registered or on
+            session.close()
+            raise
         if not outcome.ok:
             session.close()
             return outcome
-        net = "OPEN (NAT, asked for)" if target.network else "closed"
-        ctx.log(f"VirtualBox VM {vm} started; network {net}; gdb stub on loopback", "info")
-        if snapshot and not (made := session.snapshot("base")).ok:
-            ctx.log(f"VirtualBox base snapshot failed: {made.error}", "warn")
         return session
 
     def reattach(self, record: dict, ctx):
@@ -93,7 +98,8 @@ def _machine(session: VBoxSession, target: PatchTarget, ctx) -> Outcome:
     """Register the workspace's VM (created once, kept), then set this start's options."""
     vm, folder = session.vm, ctx.staging / session.vm
     settings = folder / f"{vm}.vbox"
-    session._run("unregistervm", vm)  # a VM left registered by a session that died
+    if not (cleared := _leftover(session, ctx)).ok:
+        return cleared
     if target.fresh and folder.is_dir():
         shutil.rmtree(folder, ignore_errors=True)
         ctx.log(f"VirtualBox: the earlier VM of this workspace is discarded ({folder})", "info")
@@ -103,6 +109,23 @@ def _machine(session: VBoxSession, target: PatchTarget, ctx) -> Outcome:
     else:
         outcome = _create(session, target, ctx, folder)
     return outcome if not outcome.ok else _configure(session, target, ctx)
+
+
+def _leftover(session: VBoxSession, ctx) -> Outcome:
+    """This workspace's VM still registered with no session recorded (one that died, or a VM an
+    older ViWo left running with no owner): powered off and unregistered, and said; its folder
+    stays (it is the kept VM). Only reached when the workspace records no running session."""
+    state = session.state()
+    if not state:
+        return Outcome(OutcomeKind.OK)
+    session._off()
+    gone = session.unregister()
+    if not gone.ok:
+        why = f"VirtualBox VM {session.vm} is left from an earlier session ({state}) and could not "
+        return Outcome(OutcomeKind.FAILED, error=why + f"be cleared: {gone.error}")
+    ctx.log(f"VirtualBox: VM {session.vm} was left from an earlier session ({state}); powered off "
+            "and unregistered", "warn")  # fmt: skip
+    return Outcome(OutcomeKind.OK)
 
 
 def _create(session: VBoxSession, target: PatchTarget, ctx, folder: Path) -> Outcome:

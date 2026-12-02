@@ -65,19 +65,21 @@ def _guest(args) -> dict:
     return guest
 
 
-def _hold(session, workspace: Path) -> bool:
-    """Keep the guest until it ends by itself (True) or Ctrl+C stops it (False)."""
-    from viwo.core.isolation.session import forget
+def _hold(session, workspace: Path) -> dict:
+    """Keep the guest until it ends (by itself, or a `stop` from elsewhere: "guest") or Ctrl+C
+    stops it ("user"). A rollback that takes the guest down and brings it back, from whatever
+    process, is not an end (core.isolation.session.held). Then nothing is left behind: the
+    guest closed, the record dropped; what could not be is said."""
+    from viwo.core.isolation import session as sessions
 
+    ended = "guest"
     try:
-        while session.alive():
+        while sessions.held(session, workspace):
             time.sleep(1.0)
-        return True
     except KeyboardInterrupt:
-        session.close()
-        return False
-    finally:
-        forget(workspace)
+        ended = "user"
+    left = sessions.end(session, workspace)
+    return {"ended": ended, **({"warning": "; ".join(left)} if left else {})}
 
 
 def _one_shot(rt, args, printer) -> dict:
@@ -117,6 +119,4 @@ def isolate(rt, args, printer) -> Envelope:
         _guest(args),
     )  # fmt: skip
     info, session = sessions.start(rt, req, printer)
-    return Envelope.success(
-        {**info, "ended": "guest" if _hold(session, args.workspace) else "user"}
-    )
+    return Envelope.success({**info, **_hold(session, args.workspace)})

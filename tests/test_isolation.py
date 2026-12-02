@@ -27,12 +27,19 @@ FAKE_VBOX = """#!{python}
 import sys, pathlib
 args = sys.argv[1:]
 here = pathlib.Path(__file__).parent
-state = here / "vm-state"
+state, known = here / "vm-state", here / "vm-registered"
 with (here / "vbox-calls.log").open("a", encoding="utf-8") as fh:
     fh.write(" ".join(args) + "\\n")
-if args[:1] == ["snapshot"] and "restore" in args and "missing" in args:
+if args[:1] == ["snapshot"] and "missing" in args:
     sys.stderr.write("Could not find a snapshot named 'missing'\\n")
     sys.exit(1)
+if args[:1] in (["createvm"], ["registervm"]):
+    known.write_text("1")
+if args[:1] in (["unregistervm"], ["showvminfo"]) and not known.is_file():
+    sys.stderr.write("Could not find a registered machine\\n")
+    sys.exit(1)
+if args[:1] == ["unregistervm"]:
+    known.unlink()
 moves = {{"startvm": "running", "pause": "paused", "resume": "running", "poweroff": "poweroff"}}
 for word, to in moves.items():
     if word in args:
@@ -153,8 +160,8 @@ class VirtualBoxTests(unittest.TestCase):
         self.image.write_bytes(b"\x55\xaa" * 256)
         self.addCleanup(self._tmp.cleanup)
 
-    def _start(self, snapshot: bool = True, **target):
-        ctx = core_context(self.rt, "isolate", self.root, self.root / "work")
+    def _start(self, snapshot: bool = True, sink=None, **target):
+        ctx = core_context(self.rt, "isolate", self.root, self.root / "work", sink)
         ctx.staging = self.root / "vms"
         target = PatchTarget(self.root / "G.exe", self.root / "ws", image=self.image, **target)
         return self.rt.backends["vbox"].start(target, ctx, snapshot=snapshot)
@@ -216,6 +223,30 @@ class VirtualBoxTests(unittest.TestCase):
         self.assertIn("registervm", _calls(self.vbdir))  # the kept VM comes back
         self._start(snapshot=False, fresh=True)
         self.assertFalse((folder / f"{vm}.vbox").exists())  # fresh: discarded
+
+    def test_a_rollback_to_an_unknown_snapshot_stops_nothing(self) -> None:
+        session = self._start(snapshot=False)
+        before = len(_calls(self.vbdir))
+        back = session.rollback("missing")
+        self.assertFalse(back.ok)
+        self.assertIn(f"no snapshot 'missing' of {session.vm}", back.error)
+        self.assertNotIn("poweroff", _calls(self.vbdir)[before:])  # the guest still runs
+        self.assertTrue(session.running())
+
+    def test_a_vm_left_registered_is_cleared_and_said_by_the_next_start(self) -> None:
+        left = self._start(snapshot=False)  # its record lost: nobody owns the running VM
+        events: list = []
+        again = self._start(snapshot=False, sink=events.append)
+        self.assertIsInstance(again, VBoxSession)  # no raw VBoxManage error
+        said = [e.message for e in events if e.level == "warn"]
+        self.assertTrue(any(f"VM {left.vm} was left from an earlier session (running)" in s
+                            for s in said), said)  # fmt: skip
+        log = _calls(self.vbdir).split(f"startvm {left.vm}", 1)[1]
+        self.assertLess(log.index(f"controlvm {left.vm} poweroff"), log.index("createvm"))
+        again.close()
+        again.close()  # twice, or by two processes: an unregistered VM is not a wall
+        self.assertFalse(again.wall().blocked, again.wall().detail)
+        self.assertEqual(again.state(), "")  # VirtualBox no longer knows it
 
     def test_memory_goes_through_the_console_with_paging_off(self) -> None:
         session = self._start(snapshot=False)

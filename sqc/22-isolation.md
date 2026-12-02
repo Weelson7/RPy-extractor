@@ -240,7 +240,9 @@ Steps (workspace `C:\sqc\_ws\vbox`):
 1. Terminal 1: `viwo isolate start --tier vbox --image C:\sqc\_iso\long.img --workspace C:\sqc\_ws\vbox --headless --memory 64 --cpus 1`
 2. Terminal 2: `status`; `pause`; `resume`; `snapshot --name clean`.
 3. `patch --exe C:\sqc\_iso\prog2\raw.bin --patchset C:\sqc\_iso\mark2.patch.json`; read the journal; dump `p1`, search it for `PATCHED!K-0123`; `undo`; dump `u1`, search it for `VIWO-MARK-0123`.
-4. The patch again; `rollback --name clean`; `status`; `VBoxManage list runningvms`.
+4. The patch again; `rollback --name clean`; `status`; `VBoxManage list runningvms`. Then
+   `rollback --name clean` once more and, while it runs, `status` from a third terminal;
+   `rollback --name nosuch`.
 5. `stop` (when the session still answers); `VBoxManage list vms`; compare the image hash with
    `long.sha`; list `.runtime\isolation\vbox\`.
 6. Terminal 1 again with `boot.img` (real mode) in workspace `C:\sqc\_ws\vbox0`; `patch --exe
@@ -256,8 +258,13 @@ Expected:
   vCPU's own CR3); `p1.elf` (about 80 MB, the VM's core) has 1 hit; `restored: 1, edits: 1`;
   `u1.elf` holds the marker.
 - 4: `rollback: "clean"` (VirtualBox powers off, restores, starts again) with the journal line of
-  SQC-ISO-04; terminal 1 keeps holding the session; `status` answers `running: true`.
-- 5: `stopped: true`; terminal 1 ends; the VM is no longer registered (`list vms` as before the
+  SQC-ISO-04; terminal 1 keeps holding the session; `status` answers `running: true`. The
+  `status` during the second rollback answers `busy: the session's guest is in a rollback by
+  another call` (hint `try again when it is done`) while the VM is off, `running: true` once it
+  is back; `session.json` stays. `nosuch`: `failed: no snapshot 'nosuch' of viwo-long-<hash>`,
+  exit 1, and the VM keeps running.
+- 5: `stopped: true` (no `warning`); terminal 1 ends with `ended: "guest"`, exit 0, no
+  traceback; the VM is no longer registered (`list vms` as before the
   check); image hash unchanged; the VM folder (`viwo-long-<hash>\`, its disk and snapshots) kept.
 - 6: the patch is written in real mode as on QEMU (`written: true`, `journalled: 1`).
 - 7: `VirtualBox: the VM kept from before (...)`; with `--fresh` `VirtualBox: the earlier VM of
@@ -393,12 +400,12 @@ VirtualBox process left.
 | SQC-ISO-07 | PASS | 1.41.2 | the one-shot says `up for this command only; it closes by itself when done` (1.40.2 without this change still said `viwo isolate stop ... ends it`); exit 0, no QEMU left, only `qemu\` in `iso2`; `--fresh` gave a new overlay | agent | 2026-12-02 |
 | SQC-ISO-08 | PASS steps 1-6; NOT RUN the log lines | 1.41.2 | live server on port 8191; every answer as written. The `[FAILED] POST` lines were not seen: the server's output went to a file that was not flushed before the server was stopped | agent | 2026-12-02 |
 | SQC-ISO-09 | PASS | 1.41.2 | headless Edge driven over the DevTools protocol; step 4's body captured with the request held back (nothing started); START now sends tier, accelerator, memory, CPUs, every switch, and the snapshot only when SNAPSHOT is on | agent | 2026-12-02 |
-| SQC-ISO-10 | FAIL step 4, step 6; PASS steps 1-3, 5, 7 | 1.41.2 | step 4: during the rollback's power-off terminal 1 decided the guest had ended (`ended: "guest"`), removed `session.json` and the journal, and VirtualBox started the VM again with no owner (`viwo-long-18f940` running; `status` `not_found`); powered off and unregistered by hand. Step 6 (real mode, twice): `wall: not_ready`, `VirtualBox gdb stub: vCPU 0's registers are unreadable`, nothing written. Steps 5 and 7 in a fresh workspace: stop, kept VM, `--fresh`, `list vms` back to its first state, image hash unchanged | agent | 2026-12-02 |
-| SQC-ISO-11 | PASS steps 1-2; FAIL step 3 | 1.41.2 | QEMU drives and UEFI/share/3D lines as written, the UDF read gives the bytes. Step 3: the VirtualBox test `ok`, the QEMU test ERROR in 2 of 2 full runs and 2 of 5 runs alone: `busy: another client holds QEMU's control channel` while QEMU starts (UEFI, TCG) | agent | 2026-12-02 |
+| SQC-ISO-10 | PASS steps 1-5, 7; FAIL step 6 (another defect) | 1.44.1 | step 4 reproduced first on 1.40.2 plus the journal change: terminal 1 printed `ended: "guest"` during the rollback, `status` `not_found`, the VM ran orphaned and the next `start` failed `VBoxManage registervm: ...OpenMachine...`. Now terminal 1 holds through two rollbacks, `status` `running: true`, a `status` during the power-off `busy` (record kept), `nosuch` refused with the VM running; journal `kept 0, dropped 1`. Step 5: stop, terminal 1 `ended: "guest"` exit 0, no traceback, `list vms` back to its first state, image hash unchanged, VM folder kept. A VM left running with no record (holder killed, record removed) was powered off, unregistered and said by the next `start`. Step 6: the stop is clean, but the real-mode patch still answers `written: false` (`VirtualBox gdb stub: vCPU 0's registers are unreadable`), not this change. Step 7 as written | agent | 2026-12-02 |
+| SQC-ISO-11 | PASS steps 1-2; PASS step 3 | 1.44.1 | steps 1-2 as in the earlier run. Step 3 with the start fix: both tests `ok` in 10 of 10 runs in a row (`Ran 2 tests in ~12 s`, `OK` each) and 3 of 3 with every CPU loaded (3 spinners per core); no QEMU left, `list vms` only `viwo-win11-build` after each run. The `busy` came from QEMU's greeting arriving after the client's fixed 3 s, read as a held channel; reproduced on demand (a real QEMU suspended after it listened: `QmpBusy` after 3.0 s; a stand-in QEMU greeting after 3.5 s: `start` raised `busy` and left it running) | agent | 2026-12-02 |
 | SQC-ISO-12 | PASS step 1; NOT RUN step 2 | 1.41.2 | step 1 as written; Volatility 3 was not installed in this checkout, so the first `locate` installed it by itself (pinned download into `third_party/volatility3/`). Step 2: no guest OS is installed on this machine | agent | 2026-12-02 |
 | SQC-ISO-13 | PASS step 1; NOT RUN step 2 | 1.41.2 | `pre-patch-20261202-032705` taken, `reverts: 0`, rollback dropped the edit from the journal. Step 2 needs a real guest OS and a program that exits (unit-tested: `tests/test_isolation_patching.py`) | agent | 2026-12-02 |
 | SQC-ISO-14 | PASS step 1; NOT RUN step 2 | 1.41.2 | the agent wait ended after about 10 s as written. Step 2 needs a guest OS with `qemu-ga` or Guest Additions | agent | 2026-12-02 |
 | SQC-ISO-15 | PASS step 1; NOT RUN step 2 | 1.41.2 | step 2 needs a guest OS and a located program | agent | 2026-12-02 |
 | SQC-ISO-16 | PASS | 1.41.2 | step 2: terminal 1 ended first and dropped the record, so `(none was started here)`; step 3 `ok` in the SQC-ISO-18 run | agent | 2026-12-02 |
 | SQC-ISO-17 | NOT RUN | 1.41.2 | needs a bare-metal Linux Xen/KVMi host with LibVMI; on this Windows machine the tier is not ready and says so (SQC-ISO-01, -02 step 5, -08 step 2); the tier is unit-tested with a fake LibVMI worker and fake `virsh`/`xl` | agent | 2026-12-02 |
-| SQC-ISO-18 | FAIL | 1.41.2 | `Ran 9 tests`, `FAILED (errors=2)`: 8 `ok` (the `locate` test too, Volatility now installed; skipped in the first run), `test_qemu_uefi_installer_and_a_shared_folder` ERROR (the busy of SQC-ISO-11, then the temp folder held by the QEMU it left). `list vms` before and after: `viwo-win11-build` only; no QEMU or VirtualBox process left | agent | 2026-12-02 |
+| SQC-ISO-18 | PASS | 1.44.1 | run from a worktree, as two runs: `tests.test_isolation_real tests.test_isolation_real_vbox` `Ran 7 tests`, `OK (skipped=1)` (the `locate` test: no Volatility 3 under that worktree's `third_party/`), then `tests.test_isolation_real_media` 10 times in a row, `Ran 2 tests`, `OK` each: 9 tests, none failed. `list vms` before and after: `viwo-win11-build` only; no QEMU or VirtualBox process left | agent | 2026-12-02 |
