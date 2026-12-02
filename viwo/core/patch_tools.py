@@ -10,6 +10,8 @@ from viwo.contracts.errors import ViwoError
 from viwo.contracts.slots import Backend, SlotDefinition
 from viwo.contracts.types import DependencySpec
 
+from .carve.seek import find as stepped
+
 KEYSTONE = DependencySpec.of("keystone")
 CAPSTONE = DependencySpec.of("capstone")
 MACHINES = {0x8664: ("x64", 64), 0x14C: ("x32", 32)}
@@ -159,5 +161,8 @@ def signature(data: bytes, offset: int, length: int = 8, limit: int = 64) -> tup
 def _once(data, window: bytes) -> bool:
     """`window` occurs exactly once, overlapping occurrences counted, as a patch set's pattern
     matches (`bytes.count` skips overlaps: in `90 90 90` it finds `90 90` once)."""
-    first = data.find(window)
-    return first >= 0 and data.find(window, first + 1) < 0
+    if isinstance(data, (bytes, bytearray)):
+        first = data.find(window)
+        return first >= 0 and data.find(window, first + 1) < 0
+    first = stepped(data, window)  # a mapped file: `mmap.find` walks it byte by byte and holds
+    return first >= 0 and stepped(data, window, first + 1) < 0  # the interpreter (carve/seek.py)

@@ -48,15 +48,30 @@ def png(width: int, height: int, rgba: bytes, offsets: tuple[int, int] | None = 
     return b"\x89PNG\r\n\x1a\n" + head + grab + body + chunk(b"IEND", b"")
 
 
-def _rgba(indices: list[int | None], palette: bytes) -> bytes:
-    table = [palette[i * 3 : i * 3 + 3] + b"\xff" for i in range(256)]
-    clear = b"\x00\x00\x00\x00"
-    return b"".join(clear if i is None else table[i] for i in indices)
+FULL = b"\xff" * 4096  # a drawn run as long as the tallest picture
 
 
-def _column(data: bytes, start: int, height: int, pixels: list, x: int, width: int) -> None:
-    """One column's posts; more posts than the height could hold is damage (a crafted lump
-    could replay one long run of empty posts for every column)."""
+def _rgba(indices: bytes, palette: bytes, drawn: bytes | None = None) -> bytes:
+    """RGBA of palette indices, a channel at a time: translate, mask, interleave, each one call
+    over the whole picture (a pixel at a time in Python was most of a Doom extraction).
+    `drawn` holds 0xFF for a pixel that was drawn and 0 for a clear one, which comes out as
+    00 00 00 00; None: every pixel is drawn. A palette cut short reads black."""
+    count = len(indices)
+    out = bytearray(4 * count)
+    mask = None if drawn is None else int.from_bytes(drawn, "big")
+    for channel in range(3):
+        plane = indices.translate(palette[channel:768:3].ljust(256, b"\0"))
+        if mask is not None:
+            plane = (int.from_bytes(plane, "big") & mask).to_bytes(count, "big")
+        out[channel::4] = plane
+    out[3::4] = b"\xff" * count if drawn is None else drawn
+    return bytes(out)
+
+
+def _column(data: bytes, start: int, height: int, pixels: bytearray, drawn: bytearray, at: int):
+    """One column's posts into `pixels` and `drawn` from `at` (the column's first row); more
+    posts than the height could hold is damage (a crafted lump could replay one long run of
+    empty posts for every column)."""
     top, pos = -1, start
     for _ in range(2 * height + 64):
         if data[pos] == 0xFF:
@@ -66,15 +81,17 @@ def _column(data: bytes, start: int, height: int, pixels: list, x: int, width: i
         body = data[pos + 3 : pos + 3 + length]
         if len(body) != length:
             raise IndexError("post runs past the lump")
-        for i, value in enumerate(body):
-            if 0 <= top + i < height:
-                pixels[(top + i) * width + x] = value
+        low, high = max(top, 0), min(top + length, height)  # the rows inside the picture
+        if low < high:
+            pixels[at + low : at + high] = body[low - top : high - top]
+            drawn[at + low : at + high] = FULL[: high - low]
         pos += length + 4
     raise IndexError("a column runs on past its height")
 
 
-def picture(data: bytes, palette: bytes) -> bytes | None:
-    """Doom picture format (patches, sprites, menu graphics) to PNG, None if not one."""
+def picture(data: bytes, palette: bytes, encode: bool = True) -> bytes | None:
+    """Doom picture format (patches, sprites, menu graphics) to PNG, None if not one. With
+    `encode` off the lump is only checked: b"" for a picture (no PNG is made)."""
     if len(data) < 12:
         return None
     width, height, left, top = struct.unpack_from("<HHhh", data)
@@ -84,17 +101,21 @@ def picture(data: bytes, palette: bytes) -> bytes | None:
     offsets = struct.unpack_from(f"<{width}I", data, 8)
     if any(not table <= o < len(data) for o in offsets):
         return None
-    pixels: list[int | None] = [None] * (width * height)
+    pixels, drawn = bytearray(width * height), bytearray(width * height)  # column by column
     try:
         for x, start in enumerate(offsets):
-            _column(data, start, height, pixels, x, width)
+            _column(data, start, height, pixels, drawn, x * height)
     except IndexError:
         return None
-    return png(width, height, _rgba(pixels, palette), (left, top))
+    if not encode:
+        return b""
+    rows = lambda columns: b"".join(columns[y::height] for y in range(height))  # noqa: E731
+    return png(width, height, _rgba(rows(pixels), palette, rows(drawn)), (left, top))
 
 
-def flat(data: bytes, palette: bytes) -> bytes | None:
-    """Raw palettized flats: power-of-two squares, or 64x128 (Heretic/Hexen scrolling flats)."""
+def flat(data: bytes, palette: bytes, encode: bool = True) -> bytes | None:
+    """Raw palettized flats: power-of-two squares, or 64x128 (Heretic/Hexen scrolling flats).
+    With `encode` off: b"" for a flat (no PNG is made)."""
     side = math.isqrt(len(data))
     if len(data) == 8192:
         width, height = 64, 128
@@ -102,7 +123,7 @@ def flat(data: bytes, palette: bytes) -> bytes | None:
         width = height = side
     else:
         return None
-    return png(width, height, _rgba(list(data), palette))
+    return png(width, height, _rgba(data, palette)) if encode else b""
 
 
 def dmx_sound(data: bytes) -> bytes | None:

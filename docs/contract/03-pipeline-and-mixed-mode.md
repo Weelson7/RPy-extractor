@@ -35,7 +35,7 @@ several at once, their names given in the members' order first); CARVE (the chec
 files nothing recognizes, then the carving, its folders numbered in the files' order);
 COLLECT's hashing (the files are then placed one at a time, in order). A plugin reaches the pool as
 `ctx.each(fn, items, cancel)` and the memory budget as `ctx.memory` (never by importing the core); without a pool it runs one at a
-time. At most twice the worker count of results wait for their reader. What writes the workspace (COLLECT's moves) stays one writer.
+time. At most twice the worker count of results wait for their reader. What writes the workspace (COLLECT's moves) stays one writer: files are created and renamed no faster by several threads than by one. COLLECT asks the file system once for what a run can know: a group folder is made at its first file, the names in it are listed once (Windows; elsewhere each name is asked, since only the file system knows whether it tells `A.png` from `a.png`), a file's size comes with its hash, and a file already there is hashed once however many copies of it arrive.
 
 **Said as it happens** (owner): a stage says what it starts (what, how many, on how many
 workers) and nothing runs for more than a few seconds without a counted progress line. When

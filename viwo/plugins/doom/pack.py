@@ -24,18 +24,22 @@ HOW = {"flats": "flat", "sounds": "dmx"}  # the folder of a converted lump -> ho
 
 
 def members(path: Path, pal: bytes) -> dict[str, tuple[int, str]]:
-    """member name -> (lump index, how it was converted: picture, flat, dmx or raw)."""
+    """member name -> (lump index, how it was converted: picture, flat, dmx or raw). The lumps
+    are read through one open and only named: no picture is encoded (a repack lists each WAD
+    twice, and encoding every PNG again each time was most of it)."""
     _, entries = directory(path)
     index = {id(lump): i for i, lump in enumerate(entries)}
     out: dict[str, tuple[int, str]] = {}
-    for lump, space, map_name in layout(entries):
-        data = read(path, lump)
-        folder, name, suffix, shown = placed(lump, data, space, map_name, pal)
-        how = "raw" if shown == data else HOW.get(folder, "picture")  # a map's lumps are raw
-        member, n = f"{folder}/{name}{suffix}", 1
-        while member in out:  # the unpacker's next free name
-            member, n = f"{folder}/{name}__{n}{suffix}", n + 1
-        out[member] = (index[id(lump)], how)
+    with open(path, "rb") as fh:
+        for lump, space, map_name in layout(entries):
+            fh.seek(lump.offset)
+            data = fh.read(lump.size)
+            folder, name, suffix, shown = placed(lump, data, space, map_name, pal, False)
+            how = "raw" if shown == data else HOW.get(folder, "picture")  # a map's are raw
+            member, n = f"{folder}/{name}{suffix}", 1
+            while member in out:  # the unpacker's next free name
+                member, n = f"{folder}/{name}__{n}{suffix}", n + 1
+            out[member] = (index[id(lump)], how)
     return out
 
 

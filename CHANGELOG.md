@@ -4,6 +4,36 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.45.2 (2026-12-02)
+Second profiling round, with the antivirus off (owner) so the pipeline's own costs show, and
+the main thread read by a deterministic profiler. The first round's reading of the extraction
+was wrong: it is not the antivirus that takes the time.
+- **Doom pictures were converted a pixel at a time in Python** (13 s of a 35 s extraction of
+  Freedoom). A picture's posts are now copied by slices, its palette applied a channel at a
+  time (translate, mask, interleave: one call each over the whole picture), and the PNGs are
+  compressed on the run's worker pool. Every one of the 6,669 converted lumps is byte for byte
+  what it was; a palette cut short now reads black instead of producing a broken image.
+- **The WAD reader opened the WAD once per lump, made a folder per file and asked for each
+  name on disk.** One open, a folder made at its first file, a name looked up only when the
+  extraction already used it.
+- **COLLECT asked the file system for what the run already knew** (doc 3.1): a `mkdir` per
+  file, the size of each file after its move, a link check per file, and a fresh hash of the
+  file already there for each of its copies (Freedoom: 2,587 copies). A group folder is made
+  once, its names are listed once (Windows), the size comes with the hash, a file is hashed
+  once, links are read from the folder's listing, and a move is a plain rename.
+- **A repack of a WAD encoded every picture to PNG four times** to learn the members' names
+  and kinds. The packer now names the lumps without making a picture.
+- Extraction of Freedoom 37.3 s to 13.1 s (same 4,100 files and 6,679 provenance lines, in
+  order, byte for byte); its repack 16.2 s to 2.1 s (the rebuilt copy identical); `viwo unpack`
+  of a WAD 13.1 s to 5.3 s; the extract-and-clean runbook 39.2 s to 17.6 s; 106 operations
+  measured together 236 s to 124 s. What is left of the extraction is the file system: 6,669
+  files created and 4,090 renamed, by one writer (several at once are slower: measured).
+- A unique signature on a mapped file (`patch.sig`, content search) and `viwo refs` search the
+  file window by window: the interpreter is never held for a whole file.
+- The update check asks its two repositories at the same time.
+- The web UI's load was measured in Edge: 72 files, 513 KB, 142 ms; usable when the preflight
+  answers.
+
 ## 1.45.1 (2026-12-02)
 ViWo profiled, operation by operation (todo.md section E): every CLI command and workflow, the
 web server's routes and its job workflows, each run sampled across all threads. What the time

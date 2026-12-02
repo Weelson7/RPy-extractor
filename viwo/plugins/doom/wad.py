@@ -95,8 +95,10 @@ def layout(entries: list[Lump]) -> list[tuple[Lump, str, str]]:
     return out
 
 
-def convert(lump: Lump, data: bytes, space: str, pal: bytes) -> tuple[str, str, bytes]:
-    """(folder, suffix, bytes) for one lump; unknown data stays a raw .lmp."""
+def convert(lump: Lump, data: bytes, space: str, pal: bytes, encode=True) -> tuple:
+    """(folder, suffix, bytes) for one lump; unknown data stays a raw .lmp. With `encode` off
+    a picture or flat is named but not made (its bytes are b""): what the packer needs to list
+    a WAD's members, without compressing thousands of PNGs."""
     if not space and RAW.match(lump.name):
         return "lumps", ".lmp", data
     magic = lumps.by_magic(data)
@@ -104,9 +106,9 @@ def convert(lump: Lump, data: bytes, space: str, pal: bytes) -> tuple[str, str, 
         folders = {".wav": "sounds", ".png": space or "graphics"}
         return folders.get(magic, space or "music"), magic, data
     if space in ("sprites", "patches", "textures", "hires", "") and pal:
-        if (image := lumps.picture(data, pal)) is not None:
+        if (image := lumps.picture(data, pal, encode)) is not None:
             return space or "graphics", ".png", image
-    if space == "flats" and pal and (image := lumps.flat(data, pal)) is not None:
+    if space == "flats" and pal and (image := lumps.flat(data, pal, encode)) is not None:
         return "flats", ".png", image
     if not space and (sound := lumps.dmx_sound(data)) is not None:
         return "sounds", ".wav", sound
@@ -115,12 +117,12 @@ def convert(lump: Lump, data: bytes, space: str, pal: bytes) -> tuple[str, str, 
     return space or "lumps", ".lmp", data
 
 
-def placed(lump: Lump, data: bytes, space: str, map_name: str, pal: bytes):
+def placed(lump: Lump, data: bytes, space: str, map_name: str, pal: bytes, encode=True):
     """(folder, name, suffix, bytes) a lump is written under: a map's lumps raw in `maps/`
     with the map's name in front, every other lump as `convert` shows it."""
     name = UNSAFE.sub("_", lump.name) or "UNNAMED"
     if not map_name:
-        folder, suffix, out = convert(lump, data, space, pal)
+        folder, suffix, out = convert(lump, data, space, pal, encode)
         return folder, name, suffix, out
     suffix = ".txt" if lump.name == "TEXTMAP" else ".lmp"
     return "maps", f"{UNSAFE.sub('_', map_name)}_{name}", suffix, data
@@ -138,22 +140,47 @@ class WadBuiltin(Unarchiver):
         except (OSError, ValueError) as exc:
             return Outcome(OutcomeKind.FAILED, error=str(exc))
         pal, raw, written = palette(archive, ctx.game_root), bool(ctx.options.get("raw_lumps")), 0
-        items = layout(entries)
-        for index, (lump, space, map_name) in enumerate(items, 1):
-            if ctx.cancel.cancelled:
-                break
-            if index % 500 == 0:
-                ctx.log(f"{archive.name}: {index}/{len(items)} lumps", stage="unpack")
-            data = read(archive, lump)
-            folder, name, suffix, out = placed(lump, data, space, map_name, pal)
-            written += _write(dest / folder / f"{name}{suffix}", out)
-            if raw and suffix != ".lmp":
-                written += _write(dest / "lumps" / f"{name}.lmp", data)
+        items, write = layout(entries), _writer()
+        with open(archive, "rb") as fh:  # read here in order; converted on the run's pool
+            lumps_in = ((item, _read(fh, item[0])) for item in items)
+            each = getattr(ctx, "each", None) or (lambda fn, items, cancel=None: map(fn, items))
+            done = each(lambda got: _shaped(*got, pal), lumps_in, ctx.cancel)
+            for index, (lump, data, (folder, name, suffix, out)) in enumerate(done, 1):
+                if index % 500 == 0:
+                    ctx.log(f"{archive.name}: {index}/{len(items)} lumps", stage="unpack")
+                written += write(dest / folder / f"{name}{suffix}", out)
+                if raw and suffix != ".lmp":
+                    written += write(dest / "lumps" / f"{name}.lmp", data)
         notes = () if pal else ("no PLAYPAL palette found: pictures kept as raw lumps",)
         return Outcome(OutcomeKind.OK, written, notes=notes)
 
 
-def _write(target: Path, data: bytes) -> int:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    next_free(target).write_bytes(data)
-    return 1
+def _shaped(item: tuple, data: bytes, pal: bytes) -> tuple:
+    """(lump, its bytes, where and as what it is written): the part that runs on the pool."""
+    lump, space, map_name = item
+    return lump, data, placed(lump, data, space, map_name, pal)
+
+
+def _read(fh, lump: Lump) -> bytes:
+    fh.seek(lump.offset)
+    return fh.read(lump.size)
+
+
+def _writer():
+    """write(target, data) for one extraction: a folder is made at its first file and a name
+    is looked for on disk only when this extraction already used it (in any case: Windows
+    tells none apart). A WAD is thousands of small lumps; asking the file system twice per
+    lump was a tenth of the run."""
+    made: set[Path] = set()
+    used: set[str] = set()
+
+    def write(target: Path, data: bytes) -> int:
+        if target.parent not in made:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            made.add(target.parent)
+        key = str(target).lower()
+        (next_free(target) if key in used else target).write_bytes(data)
+        used.add(key)
+        return 1
+
+    return write

@@ -11,6 +11,7 @@ import re
 import sys
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from viwo import __version__
@@ -124,8 +125,10 @@ def indexes_version(home: Path) -> str:
 
 
 def check_updates(home: Path, fetch=github_json) -> dict:
-    """Latest app and indexes releases next to what is installed (on click only)."""
-    app, idx = latest_release(REPO, fetch), latest_release(INDEXES_REPO, fetch)
+    """Latest app and indexes releases next to what is installed (on click only); the two
+    repositories are asked at the same time."""
+    with ThreadPoolExecutor(2) as pool:
+        app, idx = pool.map(lambda repo: latest_release(repo, fetch), (REPO, INDEXES_REPO))
     current = indexes_version(home)
     return {
         "app": {"current": __version__, "latest": app["version"], "url": app["url"]},

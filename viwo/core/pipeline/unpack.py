@@ -32,7 +32,8 @@ class UnpackReport:
 def _candidates(root: Path, skip: set[str]) -> Iterable[Path]:
     """Files under root, never through a junction or link; skip names folders inside root."""
     for path in ws.files(root):
-        if not skip.intersection(p.lower() for p in path.relative_to(root).parts[:-1]):
+        inside = (p.lower() for p in path.relative_to(root).parts[:-1]) if skip else ()
+        if not skip.intersection(inside):
             yield path
 
 

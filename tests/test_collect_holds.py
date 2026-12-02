@@ -20,7 +20,7 @@ from viwo.contracts import CancelToken
 from viwo.contracts import workspace as ws
 from viwo.core.pipeline import collect
 
-REAL_COPY, REAL_MOVE = shutil.copy2, shutil.move
+REAL_COPY, REAL_MOVE, REAL_RENAME = shutil.copy2, shutil.move, os.rename
 
 
 def _tree(rng: random.Random, root: Path, tag: str) -> dict[str, bytes]:
@@ -55,7 +55,13 @@ class HeldWhileCopiedTests(unittest.TestCase):
                         raise PermissionError(13, "held by another process")
                     return real(src, dst)
 
+                def rename(src, dst):  # a move is a rename first: the hold refuses that too
+                    if Path(src).name in held:
+                        raise PermissionError(13, "held by another process")
+                    return REAL_RENAME(src, dst)
+
                 with (
+                    mock.patch.object(collect.os, "rename", rename),
                     mock.patch.object(shutil, "copy2", lambda s, d: refuse(s, d, REAL_COPY)),
                     mock.patch.object(shutil, "move", lambda s, d: refuse(s, d, REAL_MOVE)),
                     mock.patch.object(collect, "_readable", lambda p: p.name not in held),

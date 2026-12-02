@@ -202,13 +202,14 @@ Sharing patches and community scripts tie to the **indexes repo, which is owner/
 - [x] (1.45.1) **Profile ViWo itself and optimise all operations**: measure time and memory per operation
   (boot, detection, survey, extraction stages, decode, repack, search, API routes, UI load) on the
   fixtures and the real game here, optimise where the time goes, report before and after.
-- Left open by that pass (figures in `docs/HANDOFF.md`, "Speed"):
+- Left open by the two profiling rounds (figures in `docs/HANDOFF.md`, "Speed"):
   - [ ] A unique AOB signature reads its whole file several times (`patch_tools.signature`):
-    minutes on a multi-gigabyte archive, the interpreter held meanwhile. `--signatures 0` skips it.
-  - [ ] The update check asks its two repositories one after the other.
-  - [ ] `viwo trace` and `viwo record` were not profiled: Frida and the sound package have no
-    install here on Python 3.10 (their pins start at 3.12 or are not installed).
-  - [ ] UI load in a browser was not measured (the server's side of it was: first page 35 ms).
+    minutes on a multi-gigabyte archive (the interpreter is no longer held meanwhile).
+    `--signatures 0` skips it.
+  - [ ] Other plugins' writers still make a folder and look a name up per file, as the Doom
+    reader did until 1.45.2; their fixtures are too small to measure, a real game would show it.
+  - [ ] `viwo trace` and `viwo record` were not profiled: Frida and the sound package are not
+    installed here for Python 3.10.
   - Not a defect: a command's start is 0.4 s (Python 0.09 s, ViWo's imports 0.3 s, the 33 plugin
-    packages most of it); an extraction is bound by the antivirus reading each new file once
-    (`av_exclusions` removes that when ViWo runs elevated).
+    packages most of it); what is left of an extraction is the file system (files created and
+    renamed by one writer), plus an antivirus's first read of each new file when one is on.

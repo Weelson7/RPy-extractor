@@ -18,6 +18,7 @@ from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 
 from . import refs_code as code
+from .carve.seek import find as stepped
 from .patch_tools import CAPSTONE
 from .pipeline.ticker import clock
 from .refs_image import Image, layout
@@ -185,10 +186,10 @@ def _direct(run: _Run, va: int, tails: tuple) -> dict[int, bool]:
 
 
 def _stored(data, needle: bytes) -> list[int]:
-    found, at = [], data.find(needle)
+    found, at = [], stepped(data, needle)
     while at >= 0 and len(found) < REFS * 4:
         found.append(at)
-        at = data.find(needle, at + 1)
+        at = stepped(data, needle, at + 1)
     return found
 
 
