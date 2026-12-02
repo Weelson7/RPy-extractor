@@ -18,13 +18,19 @@ needs no switch: `viwo search`, `POST /api/search`, SEARCH.
 AnalysisTarget  (WHAT; from EnginePlugin.analysis_targets(probe))
   key     stable, filesystem-safe (target_key(path))
   kind    native_binary | dotnet_assembly | il2cpp | python_bytecode | gdscript_bytecode
-          | script_vm | memory_image
+          | script_vm | memory_image | jvm_bytecode
   paths   primary file first, companions after
-  owner   plugin id or "user";  label;  hints { engine_version, ... }
+  owner   plugin id or "user";  label;  hints { engine_version, arch, ... }
+          arch: the ELF image's machine as an Android ABI name (arm64-v8a, armeabi-v7a,
+          x86_64, x86) or elf-<machine> (`backends/elf.py` elf_abi)
   layout  where a tool expects each path, relative to one folder (POSIX, one per path): the
           engine's own structure, declared by the plugin that proposes the target; empty = the
           paths as they are. Core rebuilds it from the copied inputs (`laid_out`, every place
           through `safe_member` and `inside`) and knows no engine's structure itself.
+
+TargetNote  (what a plugin saw but cannot propose as it is: a half pair, an encrypted file)
+  owner, text   returned by analysis_targets among the targets; listed with them as
+                `problems` (API, `viwo analyze --list` data and warnings, ANALYSIS), never run
 
 Analyzer (HOW; a backend in an analysis.* slot)
   kinds                 the target kinds it accepts
@@ -38,10 +44,16 @@ kind (`viwo analyze --slot analysis.protector`, one button per extra in ANALYSIS
 | Plugin | Targets |
 |--------|---------|
 | generic | executables up to two folders down (`native_binary`); Lua bytecode chunks (`\x1bLua`, `script_vm`); Windows minidumps (`MDMP`, what `viwo dump` writes: `memory_image`) |
-| unity | `GameAssembly.dll` + `global-metadata.dat` + the player exe (`il2cpp`, with the player's layout for Cpp2IL: `<Game>_Data/il2cpp_data/Metadata/`); `Assembly-CSharp.dll` (`dotnet_assembly`) |
+| unity | `GameAssembly.dll` + `global-metadata.dat` + the player exe (`il2cpp`, with the player's layout for Cpp2IL: `<Game>_Data/il2cpp_data/Metadata/`); an Android build (`plugins/unity/apk.py`): one `il2cpp` target per `libil2cpp.so` (key `il2cpp-<abi>`, the ABI from its ELF header in the label and `arch`) with the nearest `global-metadata.dat`, no layout, the Unity version (`engine_version`) from the header of the nearest `globalgamemanagers`, `data.unity3d` or `.assets` file; found in an unpacked APK, an unpacked bundle or app bundle (the ABI split's code pairs with the base's metadata) and an extracted workspace (files grouped by extension); notes for metadata without a binary (an Android one: under `assets/bin/Data/`, or beside `libunity.so`), a binary without metadata, an ABI whose libraries lack `libil2cpp.so`, metadata not starting with `AF 1B B1 FA` (still a target) and no Unity version found; `Assembly-CSharp.dll` (`dotnet_assembly`, a Mono APK's `assets/bin/Data/Managed/` too) |
+| android | every ELF `.so` under `lib/<abi>/`, or anywhere beside an unpacked binary `AndroidManifest.xml` (a workspace's `so/`): `native_binary`, key `<abi>-<name>`, label and `arch` hint from the ELF header, preferred ABI first, at most 50 (the rest counted in a note) (`plugins/android/native.py`) |
 | unreal | `*-Shipping.exe` with any `.usmap` (`native_binary`) |
 | godot | every `.gdc` (`gdscript_bytecode`), engine version from the executable |
 | renpy | every `.rpyc` (`python_bytecode`) |
+| android | the dex files (`dex\n` header) of each folder as one target, decompiled together (an unpacked APK's `classes*.dex`; a workspace's `dex/` group, where the extraction puts every APK's dex side by side); each `.apk` that is an APK by content and holds `classes*.dex`, as it is (`jvm_bytecode`) |
+| java | each `.jar`/`.war`/`.ear` (a zip) as it is; every loose `.class` (`CAFEBABE`) as one target, `java-classes`, at most 20,000 (more are named in its label) (`jvm_bytecode`) |
+
+The android and java plugins leave out what lies under a dot folder (a workspace's trash,
+metadata and earlier results).
 
 The output folder of one run is itself a game folder for `--list`: Cpp2IL's stub
 `Assembly-CSharp.dll` becomes a `dotnet_assembly` target, so IL2CPP games get C# stubs in two runs.
@@ -56,8 +68,9 @@ Every backend declares `license` (GPL/AGPL => `isolation = "subprocess"`), `netw
 | `analysis.native` | core | `ghidra-headless` (Ghidra 12.2 on Temurin JDK 25) | `functions.csv` (address, name, size, mnemonic fingerprint), `decompiled.c`, `strings.txt`, `symbols.tsv`; Ghidra's FID signatures run inside the analysis |
 | `analysis.memory` | core | `ghidra-headless` (the same backend; Ghidra imports a minidump through its own dump loader, `ghidra.file.formats.dump.DumpFileLoader`, the process's modules where it had them) | the same four files |
 | `analysis.dotnet` | core | `ilspycmd` (ilspycmd 11.2 on the pinned .NET) | a C# project |
-| `analysis.il2cpp` | core | `cpp2il` (Cpp2IL 2022.1 pre-release 21, Windows) | stub assemblies (`dummydll`) |
+| `analysis.il2cpp` | core | `cpp2il` (Cpp2IL 2022.1 pre-release 21, Windows): a target with a layout is a player folder (`--game-path`, Cpp2IL reads the version itself); one without (Android) runs with `--force-binary-path`, `--force-metadata-path` and `--force-unity-version` from its `engine_version` hint; the `unity_version` option (`--set`, ANALYSIS RUN OPTIONS) forces that form for any il2cpp target; no version and no layout: the run fails and says to give one | stub assemblies (`dummydll`) |
 | `analysis.script` | core | `unluac` (on the pinned JDK) | Lua source |
+| `analysis.jvm` | core | `jadx` (jadx 1.5.7, Apache-2.0: its jar run as `jadx.cli.JadxCLI` on the pinned JDK with its launcher's JVM options; dex, apk, jar, war and class in) | `sources/<package>/<Class>.java` and `classes.txt` (one line per source file); code only (`--no-res`: the resources are the extraction's) |
 | `analysis.python` | renpy | `unrpyc-analyze` (unrpyc 2.0.4) | `.rpy` source |
 | `analysis.gdscript` | godot | `gdre-decompile` (GDRE Tools; bytecode revision from the option, the executable or the `.gdc` header) | GDScript source |
 | `analysis.protector` | core | `die` (Detect It Easy 3.21 `diec`; accepts native, dotnet, il2cpp) | `identify.json`, `identify.txt`; packers and protectors named in the notes |
@@ -66,6 +79,15 @@ Every backend declares `license` (GPL/AGPL => `isolation = "subprocess"`), `netw
 
 Every run also writes `record.json` beside its output: target, backend used, artifacts, notes,
 fallback, finish time and the run-record context (effective ini, bindings, tool versions).
+
+**jadx.** One run per target takes all its inputs at once (their copies' folder when there are
+several, so no command line overruns), so the references between an app's dex files resolve.
+The log says what goes in, relays jadx's progress and its error lines (each names the method it
+failed on; stack frames are left out; past 40 error lines the rest are counted and the count is
+a note), and ends with `N classes as Java source from M input(s) in T s`. jadx's own error count
+(`finished with errors, count: N`) or a non-zero exit makes the result **partial**, said as a
+warning and a note (`partial: ...`: what jadx could not decompile is a `JADX ERROR` comment in
+that class's source). No Java source at all is a failure with jadx's last lines.
 
 **Worker tools (A4).** Unicorn and angr are pip pins ViWo never imports (`tools.json` `workers`,
 `viwo/core/workers.py`): installed into a fresh `third_party/<id>/` and swapped in, run as

@@ -45,7 +45,8 @@ viwo/
                tool lookup, filename rules, pickers, homes, scan exclusions, process list, dumps
   backends/    core unarchivers (zip, tar, 7-Zip, py7zr, unrar) and the zip packer; blocks/:
                the block codecs core and plugins share (BC1-BC7 encoders, BC1-BC5 and BC7
-               decoders: the DDS way back, Godot's VRAM textures)
+               decoders: the DDS way back, Godot's VRAM textures); elf.py: an ELF image's ABI
+               (the android and unity plugins' `arch` hint)
   plugins/     one folder per engine: generic, renpy, unity, godot, unreal, doom, rpgmaker,
                kirikiri, electron, source, bethesda, genie, warscape, redengine, taleworlds,
                love2d, xna, ags, defold, quickbms, overwatch; android (APK/OBB/bundles, static

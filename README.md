@@ -53,7 +53,7 @@ Ghidra / x64dbg / Cheat Engine") that ViWo opens pre-loaded as a tracked child p
 | `viwo unpack <archive> --out <dir>` | one archive, nested ones too |
 | `viwo search <ws, game or file> --text S \| --number N \| --bytes "48 8B ?? 05"` | find a string (UTF-8/UTF-16, any case with `-i`), a number (every width and byte order, floats) or a byte pattern, read-only; each hit with its bytes around it, its section/RVA/VA in an executable and a unique AOB for a patch set; the report into `<ws>/.search/` |
 | `viwo sanitize <ws> [--apply] [--undo TOKEN]` | empty, junk, duplicate and mislabeled files; plan, apply, undo |
-| `viwo analyze <game> --list`, `--target KEY --workspace <ws> [--slot ...] [--open]` | code analysis of a copy: Ghidra (native), ilspycmd (.NET), Cpp2IL (IL2CPP), unrpyc, GDRE Tools, unluac, Detect It Easy, Unicorn and angr on isolated routines; opt-in feature `analysis` |
+| `viwo analyze <game> --list`, `--target KEY --workspace <ws> [--slot ...] [--open]` | code analysis of a copy: Ghidra (native), ilspycmd (.NET), Cpp2IL (IL2CPP), unrpyc, GDRE Tools, unluac, jadx (dex, APK, jar, class), Detect It Easy, Unicorn and angr on isolated routines; opt-in feature `analysis` |
 | `viwo diff <old> <new>` | function-by-function diff of two Ghidra analyses (update-resilient offsets) |
 
 Engines: Ren'Py, Unity, Godot, Unreal (pak and IoStore, AES keys from you or the game's own

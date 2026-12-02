@@ -108,12 +108,13 @@ def analyze_command(rt, args) -> Envelope:
     if not args.game.is_dir():
         raise ViwoError("not_found", f"game folder not found: {args.game}")
     if args.list or not args.target:
-        found = targets_for(rt, args.game)
+        problems: list[str] = []  # the plugins' notes and failing hooks: said with the list
+        found = targets_for(rt, args.game, problems)
         targets = [
             {**t.to_dict(), "handoffs": handoffs_for(rt, t.kind), "extras": extras_for(rt, t.kind)}
             for t in found
         ]
-        return Envelope.success({"targets": targets})
+        return Envelope.success({"targets": targets, "problems": problems}, problems)
     if args.workspace is None:
         raise ViwoError("invalid_request", "give --workspace <folder>")
     pairs = [s.partition("=") for s in args.set]

@@ -12,7 +12,7 @@ import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from viwo.contracts.analysis import ANALYSIS_DIR, AnalysisTarget
+from viwo.contracts.analysis import ANALYSIS_DIR, AnalysisTarget, TargetNote
 from viwo.contracts.errors import ViwoError
 from viwo.contracts.slots import SlotDefinition
 from viwo.contracts.types import CancelToken
@@ -29,6 +29,7 @@ from ..workspace import write_atomic
 from .emulate import AngrSymbolic, UnicornEmulate
 from .ghidra import GhidraGui, GhidraHeadless
 from .identify import DetectItEasy
+from .jvm import Jadx
 from .managed import Cpp2Il, IlSpy, Unluac
 
 _ANALYSIS_NAME = re.compile(r"[^A-Za-z0-9._-]")  # a copied binary's name a tool can take (Ghidra)
@@ -50,6 +51,7 @@ SLOTS = (
     SlotDefinition("analysis.dotnet", "analysis", "core", "ilspycmd"),
     SlotDefinition("analysis.il2cpp", "analysis", "core", "cpp2il"),
     SlotDefinition("analysis.script", "analysis", "core", "unluac"),
+    SlotDefinition("analysis.jvm", "analysis", "core", "jadx"),
     SlotDefinition("analysis.protector", "analysis", "core", "die"),
     SlotDefinition("analysis.emulate", "analysis", "core", "unicorn-emulate"),
     SlotDefinition("analysis.symbolic", "analysis", "core", "angr-symbolic"),
@@ -57,7 +59,7 @@ SLOTS = (
 
 
 def backends() -> list:
-    kinds = (GhidraHeadless, GhidraGui, IlSpy, Cpp2Il, Unluac, DetectItEasy, UnicornEmulate)
+    kinds = (GhidraHeadless, GhidraGui, IlSpy, Cpp2Il, Unluac, Jadx, DetectItEasy, UnicornEmulate)
     return [backend() for backend in (*kinds, AngrSymbolic)]
 
 
@@ -72,18 +74,22 @@ class AnalysisRequest:
 
 def targets_for(rt, game: Path, problems: list[str] | None = None) -> list[AnalysisTarget]:
     """Every plugin's proposals for this folder (doc 6.1), deduplicated by key. A hook that
-    raises is reported in `problems` (when given) and never hides the other plugins."""
+    raises and a plugin's notes (TargetNote) are reported in `problems` (when given); a failing
+    hook never hides the other plugins."""
     probe = FolderProbe(game)
     out: dict[str, AnalysisTarget] = {}
+    said = problems if problems is not None else []
     for plugin_id, plugin in sorted(rt.plugins.items()):
         try:
             found = list(plugin.analysis_targets(probe))
         except Exception as exc:  # noqa: BLE001
-            if problems is not None:
-                problems.append(f"plugin {plugin_id}: analysis_targets failed: {exc}")
+            said.append(f"plugin {plugin_id}: analysis_targets failed: {exc}")
             continue
         for target in found:
-            out.setdefault(target.key, target)
+            if isinstance(target, TargetNote):
+                said.append(f"plugin {plugin_id}: {target.text}")
+            else:
+                out.setdefault(target.key, target)
     return list(out.values())
 
 

@@ -552,6 +552,56 @@
     ]
    }
   },
+  "jadx": {
+   "version": "1.5.7",
+   "license": "Apache-2.0",
+   "on_demand": true,
+   "_note": "dex/apk/jar/class to Java source (analysis.jvm); 75 MB, installed on demand (`viwo install jadx`, or by itself when the analysis feature is turned on); one zip for every platform, its jar run on the pinned JDK as jadx.cli.JadxCLI with the JVM options of its own launcher (the bin/ scripts need a shell)",
+   "windows": {
+    "url": "https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip",
+    "sha256": "1755e4242ade71a077438723689f404079592ec7764a3a0572f98fef94ebcbf3",
+    "size": 74766896,
+    "kind": "zip",
+    "find": "jadx-1.5.7-all.jar",
+    "argv": [
+     "{java}",
+     "-XX:+IgnoreUnrecognizedVMOptions",
+     "-Xms256M",
+     "-XX:MaxRAMPercentage=70.0",
+     "-XX:ParallelGCThreads=3",
+     "-Djdk.util.zip.disableZip64ExtraFieldValidation=true",
+     "--enable-native-access=ALL-UNNAMED",
+     "-cp",
+     "{path}",
+     "jadx.cli.JadxCLI"
+    ],
+    "needs": [
+     "jdk"
+    ]
+   },
+   "linux": {
+    "url": "https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip",
+    "sha256": "1755e4242ade71a077438723689f404079592ec7764a3a0572f98fef94ebcbf3",
+    "size": 74766896,
+    "kind": "zip",
+    "find": "jadx-1.5.7-all.jar",
+    "argv": [
+     "{java}",
+     "-XX:+IgnoreUnrecognizedVMOptions",
+     "-Xms256M",
+     "-XX:MaxRAMPercentage=70.0",
+     "-XX:ParallelGCThreads=3",
+     "-Djdk.util.zip.disableZip64ExtraFieldValidation=true",
+     "--enable-native-access=ALL-UNNAMED",
+     "-cp",
+     "{path}",
+     "jadx.cli.JadxCLI"
+    ],
+    "needs": [
+     "jdk"
+    ]
+   }
+  },
   "die": {
    "version": "3.21",
    "license": "MIT",

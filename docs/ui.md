@@ -161,7 +161,11 @@ ANALYSIS: TARGETS lists the binaries with a pick per row (`pref("anTarget")`; th
 analyzer when the remembered one is not listed); ANALYZE in the bar runs the picked target and
 says why it waits (enter the game folder, list the targets, analysis is off, pick a target, no
 analyzer for it yet); CANCEL joins it while a run goes. A target's extra slots (EMULATE,
-SOLVE...) and CONTINUE IN GHIDRA stay on its row; VERSION DIFF keeps its COMPARE.
+SOLVE...) and CONTINUE IN GHIDRA stay on its row; VERSION DIFF keeps its COMPARE. The plugins'
+notes (doc 6.1: a half IL2CPP pair, an ABI without its binary, encrypted metadata, native
+libraries past the cap) are listed above the table as warnings. RUN OPTIONS (one `key=value`
+per line) go with every run: the emulate and solve keys, and `unity_version` for an il2cpp
+target.
 RUNTIME > WHAT CHANGED (doc 6.9): a snapshot name, the folders and registry keys to watch;
 SNAPSHOT records them, SHOW CHANGES lists each file with its changed lines or byte ranges and
 each registry value with its old and new data, LIST names the workspace's snapshots.

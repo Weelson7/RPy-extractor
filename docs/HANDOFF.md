@@ -137,7 +137,7 @@ left, by cause:
   `qt_resource_struct`/`qt_resource_name` tables from a binary would give real paths. A .NET
   managed resource whose edited size changed is refused; rewriting the ManifestResource offsets,
   the CLI header size and the section table would lift that. PyInstaller PYZ-interior modules are
-  read but not repacked. No Python or Java class decompiler is pinned (bytecode only). Free
+  read but not repacked. No Python class decompiler is pinned (bytecode only). Free
   Download Manager's connection cap is native (the `MaxConnectionsPerServerLimit` setting), so
   the full proof is a `patch.bytes` binary patch located with the disassembler (not run here).
 - From words to the instruction (doc 6.10): tests on hand-built PE/ELF files, and run on Free
@@ -187,19 +187,36 @@ left, by cause:
   encrypted resources are uncompressed (the key cannot be self-verified), GameMaker's full
   re-chunk (only same-size edits go back), new keys in version 3 `.locres`.
 - Android packages (doc 13.9, static arm only by the owner's scope: no device, emulator or
-  adb): the `android` plugin is **tests only** — APK, bundle, OBB, binary XML and
+  adb): the `android` plugin is **tests only for games** — APK, bundle, OBB, binary XML and
   `resources.arsc` fixtures written byte by byte from the AOSP format description, never a real
-  APK from a store or a build tool. Proven beyond the tests: one rebuilt fixture APK signed by the
+  game APK (one tool APK, RenderDoc's `renderdoccmd`, was extracted). Proven beyond the tests: one rebuilt fixture APK signed by the
   pinned `uber-apk-signer` 1.3.0 on the pinned JDK and verified by it (v1/v2/v3, zipalign); while
-  signing, apksigner read the re-encoded binary manifest. Unverified: a real APK's manifest and
+  signing, apksigner read the re-encoded binary manifest; one real non-game APK (RenderDoc 1.47's
+  `renderdoccmd` arm64 APK, from the pinned RenderDoc) extracted with its manifest decoded, its two
+  `.so` listed as `native_binary` targets and `librenderdoccmd.so` analysed by the pinned Ghidra
+  headless (387 functions). Unverified: a real APK's manifest and
   `resources.arsc` (obfuscated names, non-standard chunks, very large tables), an `.apkm` (zip encryption is
   `needs_key`; an encryption of its own would come out as opaque members, not recognised), a real
   Unity/Unreal/Godot APK through the wrapper re-detection, the user-keystore path with a real
   keystore and the real signer (proven with a fake signer: keystore and alias from the ini, the
-  passwords given for the run), installing a rebuilt APK on a device (not ViWo's job). Open: `classes.dex` is
-  extracted, not decompiled (no dex decompiler pinned); edits inside a bundle's APK have no way
+  passwords given for the run), installing a rebuilt APK on a device (not ViWo's job). The
+  code goes to Java source through jadx 1.5.7 (`analysis.jvm`, doc 6.2): run for real on one
+  tool APK (RenderDoc's `renderdoccmd`, as the package and as the `dex/` group of its
+  extraction; 2 and 1 classes), on a two-class jar built by the pinned JDK and on a real library
+  jar with jadx errors (said partial); not yet on a game's APK, a multi-dex app, an obfuscated
+  one or a large one (time and memory: jadx gets 70 % of the machine's memory as its launcher
+  sets). A workspace's `dex/` group holds every extracted APK's dex side by side, so two apps in
+  one workspace come out as one target. Open: edits inside a bundle's APK have no way
   back (nested container, doc 18.3); an engine exported from an APK is not exported again from
-  its OBB (one export per engine per run, doc 3.1); no Android IL2CPP analysis target.
+  its OBB (one export per engine per run, doc 3.1); a packed `.apk` in a game folder offers no
+  analysis target until it is extracted (Cpp2IL could read an APK itself; not wired).
+  Android IL2CPP analysis (doc 6.1, `plugins/unity/apk.py`): **unverified on a real IL2CPP APK**
+  (none on this machine, none downloaded). Proven: fixtures in `tests/test_android_il2cpp.py`,
+  and the pinned Cpp2IL taking ViWo's force-option command line on fixture files (it got past
+  argument and version handling and failed on the fake metadata, as it must). To verify: extract
+  a Unity IL2CPP APK, `viwo analyze <workspace> --list` (one `il2cpp-<abi>` per ABI), run one and
+  check the stub assemblies; check the Unity version read from the data headers against the
+  game's.
 - `hook.overlay`: neither candidate fits the rules (doc 11.7).
 - Coverage: 98.2 % line / 95.0 % branch overall at 1.20.58 (`coverage run -m unittest discover
   -s tests -t .`, then `combine` and `json`). Many files are still under the per-file target of

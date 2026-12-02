@@ -228,7 +228,8 @@ def _tool(base: Path, text: str) -> str | tuple[str, ...]:
     if Path(whole).exists() or not any(mark in text for mark in ' "'):
         return whole
     words = [word.strip('"') for word in shlex.split(text, posix=False)]
-    return (str((base / words[0]).resolve()), *words[1:]) if len(words) > 1 else whole
+    program = str((base / words[0]).resolve())  # one quoted path is that path, unquoted
+    return (program, *words[1:]) if len(words) > 1 else program
 
 
 def load_ini(path: Path | None) -> StartupConfig:

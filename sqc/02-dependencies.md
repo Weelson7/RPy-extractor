@@ -29,7 +29,7 @@ Pinned tools (version / kind / how it runs), for the checks below:
 | wolvenkit | 9.1.0 | zip, needs `dotnet` | WolvenKit's console (GPL-3, a process), every run under a memory cap (SQC-SAFE-09) |
 | redscript | 0.5.32 | raw | `redscript-cli.exe` (Windows) |
 | uas | 0.5.0 | zip | `uas.exe`, UnrealAssetScout (`export.unreal`, Windows) |
-| jdk | 25.0.5+8 | zip | Temurin JDK for Ghidra, unluac and uber-apk-signer |
+| jdk | 25.0.5+8 | zip | Temurin JDK for Ghidra, unluac, uber-apk-signer and jadx |
 | ghidra | 12.2 | zip, on demand | `viwo install ghidra` only, never by the preflight |
 | qemu | 11.1.0 | sfx, on demand (Windows) | `qemu-system-x86_64.exe` (GPL-2, a process; isolation arm) |
 | unicorn | 2.1.4 | worker | pip into `third_party\unicorn\`, never imported |
@@ -38,6 +38,7 @@ Pinned tools (version / kind / how it runs), for the checks below:
 | cpp2il | 2022.1.0-pre-release.21 | raw | `Cpp2IL.exe`, self-contained (Windows) |
 | unluac | 2025-12-23 (1.2.3.569) | raw | `unluac.jar`, run as `java -jar` on the pinned JDK |
 | uber-apk-signer | 1.3.0 | raw, needs `jdk` | `uber-apk-signer.jar`, `java -jar` on the pinned JDK: aligns and signs a rebuilt APK |
+| jadx | 1.5.7 | zip, needs `jdk`, on demand | `lib\jadx-1.5.7-all.jar`, run as `java -cp ... jadx.cli.JadxCLI` on the pinned JDK: dex, APK, jar and class to Java (`analysis.jvm`) |
 | keystone | 0.9.2 | zip | `kstool.exe` (GPL-2, a process) for `asm` patches (Windows) |
 | capstone | 5.0.9 | python | the disassembly in patch plans |
 | x64dbg | 2026.05.27 | zip | `release\x64\x64dbg.exe` and `release\x32\x32dbg.exe` (GPL-3, a process) |

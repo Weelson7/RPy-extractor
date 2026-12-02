@@ -26,10 +26,12 @@ the indexes repository split. Among the
 desktop-app frameworks (13.8): the Qt embedded-resource carve recovers textual resources by
 content, not the resource tree's names from a stripped binary; a .NET resource whose edited size
 changed is refused (the metadata offsets and PE layout are not rewritten); PyInstaller PYZ-interior
-modules are read, not repacked; no Python or Java class decompiler is pinned (bytecode only).
-Android (13.9): no real APK has been through the plugin; `classes.dex` is extracted, not
-decompiled; edits inside a bundle's APK have no way back (nested container); an engine exported
-from an APK is not exported again from its OBB; no Android IL2CPP analysis target.
+modules are read, not repacked; no Python class decompiler is pinned (bytecode only).
+Android (13.9): no real game APK has been through the plugin (one real non-game APK, RenderDoc's
+`renderdoccmd`, extracted, decompiled by jadx and its library analysed by Ghidra); edits inside
+a bundle's APK have no way back (nested container); an engine exported from an APK is not
+exported again from its OBB; a packed `.apk` in a game folder offers no native or IL2CPP target
+until extracted; the Android IL2CPP target has not met a real IL2CPP APK.
 
 ## Done, per engine and arm (owner)
 
@@ -72,7 +74,7 @@ run: `tests` means the suite covers the engine there. A row closes when every ce
 | Frozen Python (pyfrozen) | real (a PyInstaller 3.13 onefile exe) | tests (that exe, byte-faithful) | tests (that exe) | - (not a game) | tests |
 | .NET resources (dotnet) | real (framework DLLs read) | tests (same-size write back) | tests | - (not a game) | tests |
 | Java (java) | tests | tests | tests | - (not a game) | tests |
-| Android packages (android) | tests (APK, bundle, OBB, binary XML, `resources.arsc` written byte by byte; no real APK) | tests (and one real signing run: a rebuilt fixture APK signed and verified v1/v2/v3 + zipalign by the pinned uber-apk-signer) | tests | - (static arm only: no device, owner) | tests |
+| Android packages (android) | tests (APK, bundle, OBB, binary XML, `resources.arsc` written byte by byte; no real game APK: one tool APK, RenderDoc's `renderdoccmd`, extracted and its dex decompiled by jadx) | tests (and one real signing run: a rebuilt fixture APK signed and verified v1/v2/v3 + zipalign by the pinned uber-apk-signer) | tests | - (static arm only: no device, owner) | tests |
 
 What each `real` stands on (the passes' reports are in `viwo-data/`):
 
@@ -241,10 +243,12 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 |------|-------|-----------------|
 | `analysis` switch, refusal with hint | implemented | `core/analysis/__init__.py` `_check_enabled` |
 | 6.1 target and analyzer contracts | implemented | `contracts/analysis.py` |
-| 6.1 plugin proposals (generic, unity, unreal, godot, renpy) | implemented | `plugins/*/__init__.py` `analysis_targets` |
+| 6.1 plugin proposals (generic, unity, unreal, godot, renpy, android, java) | implemented | `plugins/*/__init__.py` `analysis_targets` |
+| 6.1 Android: `il2cpp` per ABI (unity), native libraries (android), `arch` hint, TargetNote listed as `problems` | implemented (fixtures; a real Android `.so` through Ghidra; Cpp2IL's force form proven on fixture files only, no real IL2CPP APK) | `plugins/unity/apk.py`, `plugins/android/native.py`, `backends/elf.py`, `core/analysis/__init__.py` `targets_for`, `core/analysis/managed.py` `cpp2il_inputs`; `tests/test_android_il2cpp.py` |
 | 6.1 extras (`--slot`) | implemented | `core/analysis/__init__.py` `extras_for` |
 | 6.2 A1 `analysis.native` Ghidra headless | implemented | `core/analysis/ghidra.py` `GhidraHeadless`, `data/ghidra/ViwoExport.java` |
 | 6.2 A2 `analysis.dotnet`, `.il2cpp`, `.script` | implemented | `core/analysis/managed.py` |
+| 6.2 A2 `analysis.jvm` jadx (dex, apk, jar, war, class to Java; partial results said) | implemented (tests with a fake jadx; real runs: a two-class jar compiled by the pinned JDK, a real APK as the package and as its extraction's `dex/`, a real jar with jadx errors said partial) | `core/analysis/jvm.py`; `tests/test_jadx.py` |
 | 6.2 A2 `analysis.python`, `.gdscript` | implemented | `plugins/renpy/decompile.py` `UnrpycAnalyzer`, `plugins/godot/gdscript.py` |
 | 6.2 A3 `analysis.protector` | implemented | `core/analysis/identify.py` `DetectItEasy` |
 | 6.2 A3 signatures | implemented | Ghidra FID inside the headless analysis; no separate slot |
@@ -385,7 +389,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 13.5 GPL tools as processes | implemented | `tests/test_l0_static.py` |
 | 13.7 Unreal export (CUE4Parse) | open | - |
 | 13.7 covered: Unreal `.locres`, LÖVE, XNA/FNA (LZX too), AGS, Defold (encrypted too, when keyed), Wolf RPG, GameMaker, TyranoScript (first-party readers, their ways back) | implemented (tests; real data for some, no game install: see the engine matrix; Wolf RPG, GameMaker and TyranoScript not verified against a real game) | `plugins/unreal/locres.py`, `plugins/love2d`, `plugins/xna` (`lzx.py`), `plugins/ags`, `plugins/defold` (`crypt.py`), `plugins/wolfrpg`, `plugins/gamemaker`, `plugins/tyranoscript`; `tests/test_locres.py`, `tests/test_love2d.py`, `tests/test_xna.py`, `tests/test_lzx.py`, `tests/test_ags.py`, `tests/test_defold.py`, `tests/test_wolfrpg.py`, `tests/test_gamemaker.py`, `tests/test_tyranoscript.py` |
-| 13.9 Android packages, static arm only: APK/OBB/bundles unpacked, binary XML and `resources.arsc` decoded and back, the zipaligned rebuild re-signed by the pinned `uber-apk-signer` (user keystore or debug key, said) or left unsigned (said); engines inside re-detected | implemented (tests on fixtures written byte by byte; one real signing run with the pinned signer; no real APK, no device by scope) | `plugins/android`; `tests/test_android.py`, `tests/test_android_formats.py`. Open: dex decompilation (no decompiler pinned), edits inside a bundle's APK, an engine's second export from an OBB, an Android IL2CPP target |
+| 13.9 Android packages, static arm only: APK/OBB/bundles unpacked, binary XML and `resources.arsc` decoded and back, the zipaligned rebuild re-signed by the pinned `uber-apk-signer` (user keystore or debug key, said) or left unsigned (said); engines inside re-detected | implemented (tests on fixtures written byte by byte; one real signing run with the pinned signer; no real game APK, no device by scope) | `plugins/android`; `tests/test_android.py`, `tests/test_android_formats.py`. Open: edits inside a bundle's APK, an engine's second export from an OBB, a real IL2CPP APK through the analysis targets |
 | 13.8 desktop-app frameworks (cold patching): Qt (rcc/QML/.qm), Chromium `.pak`, frozen Python (PyInstaller/py2exe/cx_Freeze), .NET managed resources, Java jar | implemented (tests; Qt proven on Free Download Manager, pyfrozen on a real PyInstaller exe, dotnet on real framework DLLs: see the engine matrix) | `plugins/qt`, `plugins/chromium`, `plugins/pyfrozen`, `plugins/dotnet`, `plugins/java`; `tests/test_qt.py`, `tests/test_chromium.py`, `tests/test_pyfrozen.py`, `tests/test_dotnet.py`, `tests/test_java.py` |
 
 ## 14 Scope

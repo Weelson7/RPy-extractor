@@ -4,6 +4,27 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.45.0 (2026-12-02)
+The two Android gaps parked in `todo.md` (section C, "Reach more targets").
+- **Android and Java code to Java source** (doc 6.2 `analysis.jvm`; `core/analysis/jvm.py`): the
+  pinned jadx 1.5.7 (Apache-2.0, run on the pinned JDK; `viwo install jadx`, or installed by
+  itself when analysis is used) decompiles an APK, its extracted `classes*.dex`, jars and loose
+  `.class` files from ANALYSIS or `viwo analyze`. Progress, jadx's errors and its error count
+  are said; a result with errors is called partial. The android and java plugins propose the
+  targets. Contract: one new target kind, `jvm_bytecode` (doc 6.1).
+- **A Unity IL2CPP game shipped as an APK is an analysis target** (doc 6.1;
+  `plugins/unity/apk.py`, `plugins/android/native.py`, `backends/elf.py`): an unpacked APK, a
+  bundle or an extracted workspace offers one IL2CPP target per ABI for Cpp2IL (the ABI read
+  from the ELF header, the Unity version from the game's data; `--set unity_version=` gives it
+  by hand) and every native library for Ghidra. A binary without metadata (or the reverse), an
+  ABI without `libil2cpp.so`, metadata with another magic and an unknown Unity version are
+  listed with the targets instead of being dropped. Contract: `TargetNote` (a plugin's remark
+  among its targets, listed as `problems`).
+- `viwo analyze --list` and the ANALYSIS view now show what a plugin said about its targets
+  (and a plugin hook that failed); before, those remarks were shown nowhere.
+- `[tools]`: one quoted path (`jdk = "C:/a b/java.exe"`) is taken as that path; it was ignored
+  and the program found on PATH was used instead, without a word.
+
 ## 1.44.1 (2026-12-02)
 Two isolation defects found by the SQC pass (todo.md section D), both reproduced first.
 - **A rollback no longer orphans a held session.** A `viwo isolate start` holding a session

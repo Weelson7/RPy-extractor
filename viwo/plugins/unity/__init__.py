@@ -14,6 +14,7 @@ from viwo.contracts.slots import SlotDefinition
 from viwo.contracts.types import DetectionResult
 
 from .agent import BepInExAgent
+from .apk import apk_il2cpp
 from .exporters import AssetStudioModCli, UnityPyExporter
 from .pack import UnityPyPacker
 
@@ -92,8 +93,9 @@ class UnityPlugin(EnginePlugin):
         return DetectionResult("unity", score, tuple(evidence), "unity")
 
     def analysis_targets(self, probe: GameProbe):
-        """IL2CPP (GameAssembly + metadata) and the managed Assembly-CSharp (doc 6.1)."""
-        out = []
+        """IL2CPP (GameAssembly + metadata; libil2cpp.so + metadata in an Android package, one
+        per ABI) and the managed Assembly-CSharp (doc 6.1)."""
+        out = apk_il2cpp(probe)
         assembly = probe.find("GameAssembly.dll", limit=1)
         meta = probe.find("global-metadata.dat", limit=1)
         exes = [p for p in probe.with_suffix(".exe") if (p.parent / f"{p.stem}_Data").is_dir()]

@@ -50,7 +50,7 @@ read by a tiny stdlib subset reader, never PyYAML.
 |--------|------|-------------|
 | Ren'Py | RPA indexes and `.rpyc` files are Python pickles; unrpa and rpatool call plain `pickle.loads` | `rpa-safe` (restricted unpickler) is main, unrpa a subprocess spare (D11); `.rpyc` goes to unrpyc in its own process |
 | Unity | UnityPy exports in process; AssetStudioModCLI is a real CLI with a native Linux build; AssetRipper's headless mode is a local HTTP server (GPL) | UnityPy main, AssetStudioModCLI spare (D7); AssetRipper not wrapped |
-| Unity IL2CPP | Cpp2IL reads the Unity version from the player executable | the `il2cpp` target carries the exe |
+| Unity IL2CPP | Cpp2IL reads the Unity version from the player executable; an Android build has none, and Cpp2IL's folder mode only knows desktop players | the desktop `il2cpp` target carries the exe; the Android one carries the version read from the data headers and runs through Cpp2IL's force options (doc 6.2) |
 | Unreal | repak handles `.pak` with `--aes-key`; retoc handles IoStore (`to-legacy`, `unpack`); UnrealPak may not be redistributed (Epic EULA) | repak and retoc pinned; UnrealPak never; UE5 unversioned assets need `.usmap` mappings (UE4SS agent, doc 11) |
 | Godot | PCK magic `GDPC`, versions v1-v4, encrypted-directory flag; an embedded PCK is found by the executable trailer; GodotPckTool refuses encrypted PCKs | GDRE Tools main, GodotPckTool spare on a carved, unencrypted PCK |
 | Electron / NW.js | `app.asar` and `package.nw` (a zip) wrap other engines | wrapper re-detection (doc 3.1) |
@@ -126,7 +126,7 @@ pinned decompiler where it is code. Covered:
 | Chromium / CEF / Electron | `chromium` | `.pak` DataPack resources (versions 4 and 5, every id, version-5 aliases) | the pack rebuilt byte-faithfully with the edited ids |
 | Frozen Python | `pyfrozen` | PyInstaller onefile (CArchive + inner PYZ: data, binaries, every module as `.pyc`); py2exe/cx_Freeze `library.zip` through the core zip; `.pyc` disassembly (`decode.pyc`, host-version) | the PyInstaller exe rebuilt (bootloader and cookie kept, unchanged byte for byte); `library.zip` through the core zip |
 | .NET | `dotnet` | embedded managed resources (PE + ECMA-335 metadata to the ManifestResource table); C# as the static view via the pinned ILSpy handoff (doc 6) | an edited resource written back in place when its size is unchanged; a size change is refused by name (rewriting the metadata offsets and PE layout is not done) |
-| Java | `java` | `.jar`/`.war`/`.ear` (zip: resources, `.properties`, `.class`, the manifest) through the core zip | the jar rebuilt; no class decompiler is pinned, so `.class` files stay bytecode (said) |
+| Java | `java` | `.jar`/`.war`/`.ear` (zip: resources, `.properties`, `.class`, the manifest) through the core zip | the jar rebuilt; jars and `.class` files to Java source through jadx (`analysis.jvm`, doc 6.2) |
 
 A value that lives only in native code is not a resource edit: it is a binary patch (doc 18.8).
 Free Download Manager (Qt) is the worked example: its QML UI is compiled into `fdm.exe` and comes
@@ -166,7 +166,17 @@ Godot by `project.binary`, `libgodot_android.so`, the `.import`/`.godot` folders
 `.pck`/`.obb`, Unreal by the `.pak` files its OBB carries (its `libUE4.so` is not used: it would
 claim the APK before the OBB that holds the paks). One export per engine per run.
 
-**Not done.** `classes.dex` is extracted, not decompiled (no dex decompiler is pinned); no
-Android IL2CPP analysis target (the IL2CPP target expects a Windows player); no real APK has been
-through it (fixtures written byte by byte, and one real signing run with the pinned signer on a
-rebuilt fixture).
+**Code.** `classes*.dex` (by folder) and each APK are `jvm_bytecode` analysis targets: jadx
+(`analysis.jvm`, doc 6.2) writes their Java source. One real APK (RenderDoc 1.47's
+`renderdoccmd` arm64 APK) has been decompiled, as the package and as the `dex/` group of its
+extraction.
+
+**Analysis.** An unpacked package or its extracted workspace offers its native libraries
+(`lib/<abi>/*.so`, android plugin) to Ghidra and, for Unity IL2CPP, one `il2cpp` target per
+ABI to Cpp2IL (unity plugin); doc 6.1 has the rules and the notes.
+
+**Not done.** A packed `.apk` in a game folder offers no native or IL2CPP target until it is
+extracted; no real game APK has been through the plugin (fixtures written byte by byte, one
+real signing run with the pinned signer on a rebuilt fixture, and one real non-game APK,
+RenderDoc's `renderdoccmd` arm64 build: extracted with its manifest decoded, decompiled by jadx,
+one native library analysed by Ghidra); the Android IL2CPP target has not met a real IL2CPP APK.

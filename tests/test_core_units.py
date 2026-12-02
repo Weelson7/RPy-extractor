@@ -63,6 +63,7 @@ class IniTests(unittest.TestCase):
                 f"sevenzip = {spaced}",  # an existing path with a space: one path
                 f'unluac = "{java}" -jar "C:/my tools/unluac.jar"',
                 "unrpyc = rel/python -I script.py",
+                f'jdk = "{root}/no such dir/java.exe"',  # quoted, one word, not there yet
                 "ffmpeg = auto",
             ]
             cfg = load_ini(write_ini(root, "\n".join(lines) + "\n"))
@@ -73,6 +74,7 @@ class IniTests(unittest.TestCase):
             first, *rest = cfg.tools["unrpyc"]  # the program is relative to the ini
             self.assertEqual(Path(first), (root / "rel" / "python").resolve())
             self.assertEqual(rest, ["-I", "script.py"])
+            self.assertEqual(Path(cfg.tools["jdk"]), root.resolve() / "no such dir" / "java.exe")
             self.assertNotIn("ffmpeg", cfg.tools)
             layer = select_os()  # the OS layer runs it as an argv prefix
             layer.tools._overrides = dict(cfg.tools)

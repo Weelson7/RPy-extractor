@@ -15,7 +15,7 @@ from .types import Outcome
 
 KINDS = tuple(
     "native_binary dotnet_assembly il2cpp python_bytecode gdscript_bytecode script_vm "
-    "memory_image".split()
+    "memory_image jvm_bytecode".split()
 )
 ANALYSIS_DIR = ".analysis"  # <workspace>/.analysis/<analyzer id>/<target key>/
 
@@ -49,6 +49,16 @@ class AnalysisTarget:
             "hints": dict(self.hints),
             "layout": list(self.layout),
         }
+
+
+@dataclass(frozen=True)
+class TargetNote:
+    """What a plugin saw but cannot propose as it is (doc 6.1, never silent): one half of a
+    pair, an encrypted companion. `analysis_targets` may return it among its targets; it is
+    listed with them (`problems`), never run."""
+
+    owner: str
+    text: str
 
 
 @dataclass(frozen=True)

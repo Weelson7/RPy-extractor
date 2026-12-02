@@ -146,6 +146,60 @@ Steps: STATIC arm > ANALYSIS with no game listed; `GET /api/analysis/targets?gam
 Expected: the action bar holds `ANALYZE`, disabled, with its reason beside it; the API answers
 `{targets: [gdscript], enabled: true, problems}`.
 
+## SQC-AN-12 (P1) Dalvik and JVM bytecode to Java (jadx)
+
+Preconditions: `viwo install jadx` (about 75 MB; the JDK first when it is missing). A two-class
+program built with the pinned JDK: `javac -d C:\sqc\jvm\classes Main.java Greeter.java` (a string
+literal in `Greeter`), `jar --create --file C:\sqc\jvm\game\demo.jar -C C:\sqc\jvm\classes .`. A
+real APK: RenderDoc's `third_party\renderdoccmd\RenderDoc_1.47_64\plugins\android\` (two APKs),
+or any other.
+
+Steps:
+1. `viwo analyze C:\sqc\jvm\game --list`, then `--target demo-jar --workspace C:\sqc\_ws\an-jvm`.
+2. `viwo analyze <the APK folder> --list`, then `--target <name>-apk --workspace C:\sqc\_ws\an-apk`.
+3. `viwo extract <a folder holding only the APK> --workspace C:\sqc\_ws\apk`, then `viwo analyze
+   C:\sqc\_ws\apk --list` and `--target dex-dex --workspace C:\sqc\_ws\an-dex`.
+4. A jar jadx cannot fully decompile: the folder of `guava-32.1.3-jre.jar` (Ghidra's
+   `Ghidra\Framework\Generic\lib`), `--target guava-32-1-3-jre-jar --workspace C:\sqc\_ws\an-guava`.
+5. A folder whose `classes.dex` is a dex header and junk: `--target dex`.
+
+Expected: 1: `demo-jar` (`jvm_bytecode`, owner `java`); `jadx: decompiling 1 file(s) (demo.jar) to
+Java`, `INFO  - progress: ...`, `2 classes as Java source from 1 input(s) in N s`, exit 0;
+`.analysis\jadx\demo-jar\sources\demo\Main.java` and `Greeter.java` (the class names and the string
+literal), `classes.txt` listing both. 2: one target per APK, label `<name>.apk (code)`; the source of
+its classes. 3: the workspace lists `dex-dex` (`N dex file(s) in dex/`) besides the APK in `apk\`;
+its run writes the dex's classes. 4: jadx's `ERROR - ... in method: ...` lines (no stack frames),
+`ERROR - finished with errors, count: N`, then the warning `partial: jadx finished with N error(s);
+what it could not decompile is left as a `JADX ERROR` comment in that class's source`, also in the
+record's `notes`; exit 0. 5: `viwo: failed: jadx produced no Java source: ERROR - File open error:
+... / java.lang....Exception: ... / ERROR - Load failed! No classes for decompile!`, exit 1.
+
+## SQC-AN-13 (P1) An Android IL2CPP game and its native libraries
+
+Preconditions: the SQC fixtures (`android-il2cpp`), `viwo install cpp2il ghidra`; for step 4 a
+real Unity IL2CPP APK (none ships with the repo).
+
+Steps:
+1. `viwo extract C:\sqc\android-il2cpp\apk --workspace C:\sqc\_ws\an-apk --on-existing replace`,
+   then `viwo --json analyze C:\sqc\_ws\an-apk --list`.
+2. `viwo analyze C:\sqc\android-il2cpp\odd --list`.
+3. `viwo analyze C:\sqc\_ws\an-apk --workspace C:\sqc\_ws\an-apk-out --target il2cpp-arm64-v8a`;
+   then the same with `--set unity_version=2019.4.40f1`; then `viwo analyze
+   C:\sqc\android-il2cpp\odd --workspace C:\sqc\_ws\an-odd --target il2cpp-arm64-v8a`.
+4. On a real IL2CPP APK: extract, `--list`, run `il2cpp-arm64-v8a` and one `.so` target.
+
+Expected: 1: `il2cpp-arm64-v8a` and `il2cpp-armeabi-v7a` (kind `il2cpp`, owner `unity`, paths
+`so\libil2cpp*.so` + `dat\global-metadata.dat`, hints `arch` and `engine_version 2022.3.10f1`,
+no layout), six `native_binary` targets of owner `android` (`arm64-v8a-libunity-so`...,
+`armeabi-v7a-libil2cpp-1-so`...), each with `arch` and the Ghidra handoff; `problems` empty.
+2: the arm64-v8a targets and `x86-libunity-so`, and three warnings (stderr) and `problems`: the
+metadata does not start with `AF 1B B1 FA`, `x86: native libraries but no libil2cpp.so`, no
+Unity version (`--set unity_version=<version>`). 3: Cpp2IL's log shows `Using force options`
+(the fixture's files are stand-ins, so Cpp2IL then fails on them and the run says so, exit 1);
+the `odd` run fails at once with `the il2cpp target names no Unity version: give it with --set
+unity_version=<v>`. 4: stub assemblies in `.analysis\cpp2il\il2cpp-arm64-v8a\`; Ghidra's four
+files for the `.so`.
+
 ## Results
 
 | ID | Result | Version | Notes | Tester | Date |
@@ -161,3 +215,5 @@ Expected: the action bar holds `ANALYZE`, disabled, with its reason beside it; t
 | SQC-AN-09 | PASS | 1.36.0+search+apk (unreleased) | two different binaries: same 388, added 955, removed 165 (`changed` 0, left out of the summary) | agent | 2026-11-23 |
 | SQC-AN-10 | NOT RUN | 1.36.0+search+apk (unreleased) | the Unicorn/angr workers are only found in a home's `third_party\<id>\` (no ini or env override for a worker), not installed here | agent | 2026-11-23 |
 | SQC-AN-11 | PASS | 1.36.0+search+apk (unreleased) | the bar by `tests/test_ui_smoke.py`; the API on a live server | agent | 2026-11-23 |
+| SQC-AN-12 | PASS | 1.45.0 | jadx 1.5.7 on the pinned JDK 25 (from an ini `[tools]` line; the jar fetched by the install's own download and checksum code). 1: 2 classes in 1 s, `Main.java`/`Greeter.java` with `Hello from the wormhole`. 2: RenderDoc's arm64 APK, 2 classes (`Loader`, `R`). 3: `dex-dex`, 1 class (`Loader`). 4: guava, 623 classes in 3 s, `count: 2`, said partial; `SequentialExecutor.java` holds the `JADX ERROR` comment. 5: as written, exit 1 | agent | 2026-12-02 |
+| SQC-AN-13 | PASS (steps 1-3) / NOT RUN (4) | 1.45.0 | as expected on the fixtures; the pinned Cpp2IL 2022.1 pre-release 21 took the force options. No real IL2CPP APK on this machine (step 4). A real non-game APK (RenderDoc `renderdoccmd` arm64) gave two `.so` targets; Ghidra 12.2 analysed one (387 functions, 34 s) | agent | 2026-12-02 |

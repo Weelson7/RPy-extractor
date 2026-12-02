@@ -448,6 +448,24 @@ def unity_markers(base: Path, out: Path) -> None:
     (game / "MyGame_Data" / "globalgamemanagers").write_bytes(b"\0" * 8)
 
 
+@fixture("android-il2cpp")
+def android_il2cpp(base: Path, out: Path) -> None:
+    """apk\\game.apk: a Unity IL2CPP APK (arm64-v8a and armeabi-v7a: libil2cpp.so, libunity.so,
+    libmain.so as stand-in ELF headers; metadata; data.unity3d naming Unity 2022.3.10f1);
+    odd\\: an unpacked one with every note (encrypted metadata, an x86 ABI without
+    libil2cpp.so, no Unity version) (tests.test_android_il2cpp)."""
+    from tests import android_build as b
+    from tests.test_android_il2cpp import METAPATH, apk, elf, lay
+
+    (base / "apk").mkdir(parents=True)
+    members = apk()
+    (base / "apk" / "game.apk").write_bytes(b.zip_of(members, tuple(members)))
+    odd = apk(("arm64-v8a",), b"")
+    odd[METAPATH] = b"\0" * 8
+    odd["lib/x86/libunity.so"] = elf("x86")
+    lay(base / "odd", odd)
+
+
 @fixture("ags")
 def ags(base: Path, out: Path) -> None:
     """game\\Quest.exe: an AGS CLIB v21 library behind a stub executable (room1.crm,

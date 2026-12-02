@@ -159,6 +159,11 @@
   ],
   "hint": "install ilspycmd (MIT): `viwo install ilspycmd`"
  },
+ "jadx": {
+  "label": "jadx (dex/apk/jar/class to Java source)",
+  "env_var": "VIWO_JADX",
+  "hint": "install jadx (Apache-2.0): `viwo install jadx` (it runs on the pinned JDK)"
+ },
  "jdk": {
   "label": "Java runtime for Ghidra (Temurin 25)",
   "kind": "runtime",

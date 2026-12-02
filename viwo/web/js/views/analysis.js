@@ -8,7 +8,7 @@ import { jobProgress, withSkeleton } from "../progress.js";
 import { registerView, code } from "../registry.js";
 import { howToBtn } from "./workbooks.js";
 
-const S = { targets: null, enabled: false, running: false, ws: "", key: "", pick: pref("anTarget") || "" };
+const S = { targets: null, problems: [], enabled: false, running: false, ws: "", key: "", pick: pref("anTarget") || "" };
 const el = {};
 const KIND = { native_binary: "NATIVE", dotnet_assembly: ".NET", il2cpp: "IL2CPP", python_bytecode: "PYTHON", gdscript_bytecode: "GDSCRIPT", script_vm: "SCRIPT VM", memory_image: "MEMORY" };
 
@@ -41,8 +41,8 @@ function mount(root) {
           h("p", { class: "note" }, "Results go to the active workspace: ", (el.wsNote = h("code", { class: "mono" }, S.ws || "—")), ".")),
         panel(`${code("analysis")}.B`, "TARGETS", howToBtn("ghidra", "HOW TO: GHIDRA"), el.targets),
         diffPanel(),
-        panel(`${code("analysis")}.E`, "ROUTINE OPTIONS (EMULATE / SOLVE)", null,
-          h("label", { class: "lbl", for: "an-opts" }, "ONE KEY=VALUE PER LINE: START, ARGS, DUMP, MAX_INSNS; FIND, AVOID FOR SOLVE"),
+        panel(`${code("analysis")}.E`, "RUN OPTIONS (EMULATE / SOLVE / IL2CPP)", null,
+          h("label", { class: "lbl", for: "an-opts" }, "ONE KEY=VALUE PER LINE: START, ARGS, DUMP, MAX_INSNS; FIND, AVOID FOR SOLVE; UNITY_VERSION FOR IL2CPP"),
           el.opts, h("p", { class: "note" }, "Unicorn runs one isolated routine of the binary; angr solves the inputs that reach FIND. Both run as their own process."))),
       h("div", { class: "col" }, el.progPanel, el.result)),
     h("div", { class: "actionbar" }, el.sum, el.why, el.cancel, el.go));
@@ -60,6 +60,7 @@ async function list() {
   try {
     const res = await withSkeleton(el.targets, "READING THE GAME FOLDER…", () => api.analysisTargets(path), 3);
     S.targets = res.targets || [];
+    S.problems = res.problems || []; // the plugins' notes (a half pair, an encrypted file): never silent
     S.enabled = Boolean(res.enabled);
     if (!picked()?.analyzer) S.pick = S.targets.find((t) => t.analyzer)?.key || S.targets[0]?.key || "";
   } catch (err) { S.targets = null; fill(el.targets, errorBox(err, "LISTING FAILED", err.code === "not_found" ? "Check the game folder path." : "")); bar(); return; }
@@ -90,6 +91,7 @@ function renderTargets() {
   if (!S.targets) return fill(el.targets, h("p", { class: "dim" }, "Enter the game folder, then LIST TARGETS: every plugin names the binaries it knows (the player executable, IL2CPP metadata, managed assemblies, script bytecode)."));
   if (!S.enabled) fill(el.targets, featureOff("ANALYSIS IS OFF", "It stays off by default because its tools are large (Ghidra and a JDK, about 800 MB), not because anyone judges what you analyse.", "analysis", list));
   else fill(el.targets);
+  el.targets.append(...S.problems.map((p) => h("p", { class: "note warn-text" }, p)));
   if (!S.targets.length) return el.targets.append(h("p", { class: "dim" }, "No target proposed for this folder."));
   const rows = S.targets.map((t) => ({
     label: h("label", { class: "row" }, h("input", { type: "radio", name: "an-target", value: t.key, checked: t.key === S.pick, disabled: S.running,

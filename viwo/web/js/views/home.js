@@ -16,7 +16,7 @@ const PATHS = {
     ["SORT", "keep or trash, one by one", "#sort", S],
     ["CLEANUP", "empty, junk, duplicate, mislabeled and broken files", "#cleanup", S],
     ["MERGER", "frame sequences to video", "#merger", S],
-    ["ANALYSIS", "Ghidra, ILSpy, Cpp2IL, unrpyc, GDRE, unluac, Detect It Easy, version diff", "#analysis", S],
+    ["ANALYSIS", "Ghidra, ILSpy, Cpp2IL, unrpyc, GDRE, unluac, jadx, Detect It Easy, version diff", "#analysis", S],
     ["EMULATE + SOLVE", "run one isolated routine (Unicorn) or solve its inputs (angr)", "#analysis", S]]],
   dynamic: ["DYNAMIC", "The game is running: capture what it draws and plays, read its memory and calls, load an agent into a copy.", [
     ["CAPTURE", "GPU frames through RenderDoc: textures, meshes, shaders", "#capture", S],

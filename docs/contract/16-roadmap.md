@@ -65,7 +65,7 @@ feature switch where it is heavy. Sequencing by owner's call.
 | Arm | Rung | Content | Tools | State |
 |-----|------|---------|-------|-------|
 | static | A1 | `analysis.native` headless + Continue in Ghidra | Ghidra 12.2, JDK 25 | shipped 1.3.0 |
-| static | A2 | `analysis.dotnet`, `.il2cpp`, `.script`, `.python`, `.gdscript` | ilspycmd, Cpp2IL, unluac, unrpyc, GDRE Tools | shipped 1.4.0-1.4.4 |
+| static | A2 | `analysis.dotnet`, `.il2cpp`, `.script`, `.python`, `.gdscript`; `.jvm` | ilspycmd, Cpp2IL, unluac, unrpyc, GDRE Tools; jadx | shipped 1.4.0-1.4.4 (`.jvm` later) |
 | static | A3 | `analysis.protector`, signatures inside the Ghidra pass, version diff (`viwo diff`) | Detect It Easy, Ghidra FID | shipped 1.4.1-1.4.5 |
 | static | A4 | `analysis.emulate`, `analysis.symbolic` on isolated routines | Unicorn, angr (workers) | shipped 1.5.1 |
 | dynamic | D1 | unattended GPU capture, shader disassembly | RenderDoc | shipped 1.3.6 |

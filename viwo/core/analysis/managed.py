@@ -1,7 +1,8 @@
 """analysis.dotnet, analysis.il2cpp and analysis.script (doc 6, rung A2): managed and bytecode
 targets through pinned decompilers, each a separate process reading a copy of the input.
 ilspycmd (MIT) writes a C# project, Cpp2IL (MIT) rebuilds stub assemblies from an IL2CPP binary
-and its metadata, unluac (MIT, on the pinned JDK) decompiles Lua bytecode. Artifacts land under
+and its metadata (a player's folder, or the binary, metadata and Unity version), unluac (MIT,
+on the pinned JDK) decompiles Lua bytecode. Artifacts land under
 `ctx.staging`; the input copies in `ctx.scratch` are ViWo's to move around."""
 
 import shutil
@@ -19,6 +20,7 @@ CPP2IL = DependencySpec.of("cpp2il")
 UNLUAC = DependencySpec.of("unluac")
 DOTNET = DependencySpec.of("dotnet")
 DEFAULT_TIMEOUT = 3600
+FORCE = ("--force-binary-path", "--force-metadata-path", "--force-unity-version")  # Cpp2IL's
 
 
 def _run(ctx, argv: list[str], env: dict | None):
@@ -67,6 +69,25 @@ def laid_out(target: AnalysisTarget, folder: Path) -> Path | None:
     return folder
 
 
+def cpp2il_inputs(target: AnalysisTarget, ctx) -> list[str] | str:
+    """Cpp2IL's input arguments, or why there are none. A target with a layout is a player's
+    folder (`--game-path`, Cpp2IL reads the Unity version itself); one without (an Android
+    build's binary and metadata, doc 6.1) goes through Cpp2IL's force options with the Unity
+    version of its `engine_version` hint. The `unity_version` option overrides both."""
+    version = str(ctx.options.get("unity_version") or "")
+    if not version and not target.layout:
+        version = str(target.hints.get("engine_version", ""))
+    if version and len(target.paths) >= 2:
+        values = (str(target.paths[0]), str(target.paths[1]), version)
+        return [arg for pair in zip(FORCE, values) for arg in pair]
+    if not target.layout:
+        return "the il2cpp target names no Unity version: give it with --set unity_version=<v>"
+    game = laid_out(target, ctx.scratch / "il2cpp")
+    if game is None:
+        return "the il2cpp target's layout does not fit its paths or leaves its folder"
+    return ["--game-path", str(game)]
+
+
 class Cpp2Il(Analyzer):
     """IL2CPP binary + metadata to stub assemblies (types, methods, fields; no bodies), the
     input every .NET tool expects next."""
@@ -80,11 +101,10 @@ class Cpp2Il(Analyzer):
     def analyze(self, target: AnalysisTarget, ctx) -> Outcome:
         if (tool := ctx.os.tools.locate(CPP2IL)) is None:
             return Outcome(OutcomeKind.UNAVAILABLE, error=CPP2IL.hint)
-        game = laid_out(target, ctx.scratch / "il2cpp")
-        if game is None:
-            why = "the il2cpp target gives no layout for its inputs (its plugin's analysis_targets)"
-            return Outcome(OutcomeKind.FAILED, error=why)
-        argv = [*tool.argv_prefix, "--game-path", str(game), "--output-as", "dummydll"]
+        inputs = cpp2il_inputs(target, ctx)
+        if isinstance(inputs, str):
+            return Outcome(OutcomeKind.FAILED, error=inputs)
+        argv = [*tool.argv_prefix, *inputs, "--output-as", "dummydll"]
         argv += ["--output-to", str(ctx.staging)]
         ctx.log("Cpp2IL: rebuilding stub assemblies from the IL2CPP binary", stage="analyze")
         result = _run(ctx, argv, None)

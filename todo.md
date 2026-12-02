@@ -144,7 +144,9 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
 
 ### "Reach more targets"
 - Mobile: decided 2026-11-23, APK support yes, no mobile runtime; built at 1.40.0. Open inside it:
-  no dex decompiler is pinned; no Android IL2CPP analysis target.
+  no dex decompiler is pinned; no Android IL2CPP analysis target. [x] (1.45.0) jadx pinned
+  (dex/apk/jar/class to Java source, kind `jvm_bytecode`) and the Android IL2CPP target (one
+  `il2cpp` per ABI for Cpp2IL, native `.so` for Ghidra); both unverified on a real game APK.
 
 ### "Understand / trust what happened"
 - [x] (1.42.0) **A user-facing per-run report.** "Here's what I found, what is editable vs one-way,
