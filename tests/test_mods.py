@@ -113,6 +113,53 @@ class ModTests(unittest.TestCase):
             clash = mods.conflicts([root / "b.zip", root / "c.zip"])
             self.assertEqual(clash, ["extra.txt: b and c"])  # Game.exe is the same in both
 
+    def _mod(self, root: Path, game: Path, name: str, patches: list, after=()) -> Path:
+        """A mod built from one patch set applied to a fresh copy of the game."""
+        set_path = root / f"{name}.patch.json"
+        set_path.write_text(json.dumps({"schema": 1, "patches": patches}))
+        patchsets.apply(runtime(root), game, set_path, root / f"{name}-copy")
+        out = root / f"{name}.zip"
+        mods.pack(game, root / f"{name}-copy", out, name, {"after": list(after)})
+        return out
+
+    def test_a_later_mod_is_laid_over_the_bytes_an_earlier_one_wrote(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "game"
+            game.mkdir()
+            (game / "Game.exe").write_bytes(b"MZ" + bytes(range(2, 120)))
+            one = lambda offset, new: {  # noqa: E731
+                "file": "Game.exe", "offset": hex(offset), "patched": new,
+                "original": f"{offset:02x}",
+            }  # fmt: skip
+            first = self._mod(root, game, "first", [one(0x40, "90"), one(0x50, "91")])
+            later = self._mod(root, game, "later", [one(0x40, "CC")], after=["first"])
+            done = mods.apply(runtime(root), game, [later, first], root / "both")
+            self.assertEqual(done["order"], ["first", "later"])
+            data = (root / "both" / "Game.exe").read_bytes()
+            self.assertEqual((data[0x40], data[0x50]), (0xCC, 0x91))  # later wins its byte only
+            self.assertEqual(done["mods"][1]["files"][0]["state"], "over")
+            self.assertEqual((game / "Game.exe").read_bytes()[0x40], 0x40)  # the game is read
+
+    def test_a_mod_that_does_not_fit_stops_the_run_before_anything_is_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "game"
+            game.mkdir()
+            (game / "Game.exe").write_bytes(b"MZ" + bytes(range(2, 120)))
+            patch = {"file": "Game.exe", "offset": "0x40", "original": "40", "patched": "90"}
+            good = self._mod(root, game, "good", [patch])
+            other = root / "other"
+            other.mkdir()
+            (other / "Game.exe").write_bytes(b"MZ" + bytes(118))  # another build entirely
+            odd = {"file": "Game.exe", "offset": "0x40", "original": "00", "patched": "77"}
+            unfit = self._mod(root, other, "unfit", [odd], after=["good"])
+            with self.assertRaises(ViwoError) as err:
+                mods.apply(runtime(root), game, [good, unfit], root / "never")
+            self.assertIn("unfit was made for another version", err.exception.message)
+            self.assertEqual(err.exception.hint, "nothing was written")
+            self.assertFalse((root / "never").exists())  # no half-applied copy
+
     def test_refusals(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

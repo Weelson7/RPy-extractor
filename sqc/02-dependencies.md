@@ -223,4 +223,4 @@ ViWo prints for an unsigned APK (`viwo install uber-apk-signer`) must work as wr
 | SQC-DEP-07 | PASS (`[options.quickbms]` form) | `unarchive.bms` main `quickbms-cli`; real quickbms 0.12.0: `data.foo: script foo.bms`, `OK data.foo: 1 file(s)`, `bin\inside.bin` + `foo\data.foo`, exit 0 | agent | 2026-11-23 |
 | SQC-DEP-08 | NOT RUN | needs a Linux host and the network | | |
 | SQC-DEP-09 | NOT RUN | needs the frozen bundle (15) | | |
-| SQC-DEP-10 | FAIL | `viwo slots` has no `uber-apk-signer` row (no backend lists it as a dependency; only the android plugin's manifest does); `viwo install uber-apk-signer` -> `viwo: invalid_request: unknown dependency id(s): uber-apk-signer`, exit 2, although `tools.json` pins it for Windows and Linux. The preflight never installs it either, so every rebuilt APK stays unsigned on a fresh install | agent | 2026-11-23 |
+| SQC-DEP-10 | PASS step 1; NOT RUN step 2 | 1.41.0: `viwo slots` lists `uber-apk-signer` (missing, `pinned: viwo install uber-apk-signer`, used by `pack.apk`); `viwo install uber-apk-signer` is accepted as an id (the download itself not run: network) | agent | 2026-12-02 |

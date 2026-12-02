@@ -9,6 +9,7 @@ from pathlib import Path
 
 from viwo.contracts import workspace as ws
 
+from .context import owned
 from .pipeline.collect import sha256
 from .provenance import entries
 from .roundtrip_edits import Edit
@@ -157,17 +158,19 @@ def _refusal(encoder, source: Path) -> str:
         return f"{source.name} could not be read: {exc}"[:300]
 
 
-def encode_all(rt, items: list, work: Path, ctx) -> list[dict]:
+def encode_all(rt, items: list, work: Path, ctx, options: dict | None = None) -> list[dict]:
     """Encode every planned decoded edit into `work`; each item then carries the encoded file
     (what VERIFY compares the packed member with). A failure leaves the item and is returned
-    as a result of its own."""
+    as a result of its own. Each encoder sees its plugin's options (`options` over the ini's)."""
     failed = []
     for n, item in enumerate(items):
         for i, (member, way) in enumerate(sorted(item.ways.items())):
             out = work / "encoded" / f"{n}-{i}" / Path(member).name
             out.parent.mkdir(parents=True, exist_ok=True)
             ctx.log(f"Encoding {way.derived} -> {member} ({way.slot})", stage="repack")
-            error = _encode_one(rt.backends[way.backend], item.members[member], way, out, ctx)
+            backend = rt.backends[way.backend]
+            view = owned(ctx, rt, backend.owner, options)
+            error = _encode_one(backend, item.members[member], way, out, view)
             if not error:
                 item.members[member] = out
                 continue

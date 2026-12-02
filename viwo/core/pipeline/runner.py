@@ -15,7 +15,7 @@ from viwo.contracts.types import CancelToken, DetectionResult, ProgressEvent, Pr
 
 from .. import staging
 from ..context import core_context, for_owner
-from ..records import record_context
+from ..records import masked_options, record_context
 from ..scan_exclusions import excluded
 from ..steps import tell
 from ..workspace import precheck, resolve_target, workspace_lock, write_atomic
@@ -30,8 +30,6 @@ from .select import select_plugins, with_games
 from .sources import claimed, sources_for
 from .ticker import clock
 from .unpack import files_under, unpack_all
-
-SECRET = "<secret>"
 
 
 @dataclass
@@ -210,17 +208,6 @@ def _carve(run: Run, runs, game_files, unpacked):
     return carved, unpacked
 
 
-def _masked_options(run: Run) -> dict[str, dict[str, str]]:
-    """Plugin option values for replay; secret options are never written to disk."""
-    out: dict[str, dict[str, str]] = {}
-    for owner, values in run.request.plugin_options.items():
-        plugin = run.rt.plugins.get(owner)
-        known = {o.key for o in plugin.manifest.options if o.kind == "secret"} if plugin else ()
-        secret = known if plugin else set(values)  # an unknown owner (off, misspelled): all
-        out[owner] = {k: SECRET if k in secret else str(v) for k, v in values.items()}
-    return out
-
-
 def _report(run: Run, workspace: Path, result: ExtractionResult, provenance: list[dict]):
     meta = workspace / ws.METADATA_DIR
     (workspace / ws.RUNS_DIR).mkdir(parents=True, exist_ok=True)
@@ -240,7 +227,7 @@ def _report(run: Run, workspace: Path, result: ExtractionResult, provenance: lis
             "selected_exts": sorted(run.request.selected_exts)
             if run.request.selected_exts is not None
             else None,
-            "options": _masked_options(run),
+            "options": masked_options(run.rt, run.request.plugin_options),
         },
         "bindings": {sid: [b.main, b.spare] for sid, b in sorted(run.rt.bindings.items())},
         "context": record_context(run.rt),  # doc 12.3: effective ini, tool versions

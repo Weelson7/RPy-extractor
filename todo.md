@@ -26,32 +26,32 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   lets another process bind a port in use (`viwo/api/server.py` 235-248).
 
 ### A2. Does not work
-- [ ] **SQC-RT-16 — a user keystore cannot be used for APK signing.** `[options.android]
+- [x] (1.41.0) **SQC-RT-16 — a user keystore cannot be used for APK signing.** `[options.android]
   keystore` / `key_alias` are refused as "secrets are not allowed in the ini" (the secret-word
   filter matches "key": `core/wiring/ini.py` 17, 143); `viwo repack` has no `--option` and
   `POST /api/repack` takes no options. The debug key is always used.
-- [ ] **SQC-DEP-10 — the APK signer cannot be installed.** `viwo install uber-apk-signer`:
+- [x] (1.41.0) **SQC-DEP-10 — the APK signer cannot be installed.** `viwo install uber-apk-signer`:
   `unknown dependency id(s)`; no backend declares the dependency (`plugins/android/sign.py` 15),
   so the startup installer skips it too, yet the "left UNSIGNED" note tells the user to run it.
-- [ ] **SQC-RT-15 — a Defold encrypted edit fails its round trip.** `Verify game.arci: 1
+- [x] (1.41.0) **SQC-RT-15 — a Defold encrypted edit fails its round trip.** `Verify game.arci: 1
   member(s) FAILED`; re-extracting the copy: `1 encrypted resource(s) not decrypted`.
-- [ ] **SQC-MERGE-04 — files the merger trashed are stuck.** "Trash after build" moves the
+- [x] (1.41.0) **SQC-MERGE-04 — files the merger trashed are stuck.** "Trash after build" moves the
   inputs into `.trash\merger\`, but `/api/status` shows `trashed {}`, RESTORE finds nothing and
   CLEAR TRASH is disabled (`core/curation/trash.py` 38-45 counts only groups and items).
-- [ ] **SQC-GUIDE-04 — a runbook's "you do" step crashes without a terminal.** stdin from NUL:
+- [x] (1.41.0) **SQC-GUIDE-04 — a runbook's "you do" step crashes without a terminal.** stdin from NUL:
   `viwo: internal: EOFError`, exit 1 (`viwo/cli_guides.py` 91-93: `isatty()` is true for NUL on
   Windows and EOFError is not caught).
-- [ ] **SQC-DYN-09 — the CPU profiler samples about 5 times a second, not 1000.** Each round
+- [x] (1.41.0) **SQC-DYN-09 — the CPU profiler samples about 5 times a second, not 1000.** Each round
   lists the whole system's threads (`viwo/os/_win_probe.py` 77, `threads_of`: 170 ms a call).
 
-- [ ] **`viwo mod apply --after` leaves a half-applied copy.** When two mods write the same
+- [x] (1.41.0) **`viwo mod apply --after` leaves a half-applied copy.** When two mods write the same
   bytes it fails with `zz2 was made for another version` (wrong: it is the same version) only
   after copying the game and writing the first mod (`viwo/core/mods.py` around 222).
-- [ ] **`viwo install` exits 0 when the tool asked for was refused** (`Installed: nothing`,
+- [x] (1.41.0) **`viwo install` exits 0 when the tool asked for was refused** (`Installed: nothing`,
   `FAILED repak: ...`).
-- [ ] **Guide JSON files with a UTF-8 BOM are refused** (`viwo/core/guides.py`); PowerShell 5.1's
+- [x] (1.41.0) **Guide JSON files with a UTF-8 BOM are refused** (`viwo/core/guides.py`); PowerShell 5.1's
   `Set-Content -Encoding utf8` writes one.
-- [ ] **`[tools]` takes one plain path only**, so six tools cannot be pointed at from an ini:
+- [x] (1.41.0) **`[tools]` takes one plain path only**, so six tools cannot be pointed at from an ini:
   RenderDoc's Python, Unicorn, angr, unluac, unrpyc, AssetStudioMod (they need a command prefix
   or a worker folder).
 
@@ -92,7 +92,7 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   `<name>.patch.report.json`.
 - [ ] `docs/contract/19-guides.md` 141-143 lists the recorded routes without `/api/search`
   (`viwo/api/recording.py` 26 records it).
-- [ ] Doc 11.7 says the profiler samples "about every millisecond"; it does not (SQC-DYN-09).
+- [x] (1.41.0) Doc 11.7 says the profiler samples "about every millisecond"; it does not (SQC-DYN-09).
 - [ ] **SQC-REL-04 — `docs/release-notes.md` still says 1.6.0**; `viwo info` prints no version.
 - [ ] Doc 03 line 15 on `--carve all` does not match `core/pipeline/carving.py` 47-55.
 

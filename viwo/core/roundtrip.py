@@ -18,13 +18,13 @@ from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 from viwo.contracts.types import CancelToken
 
-from .context import core_context
+from .context import core_context, owned
 from .pipeline.collect import sha256
 from .pipeline.failover import run_with_failover
 from .pipeline.guard import PATCHED, change_warning, guarded, snapshot
 from .pipeline.identify import identify
 from .pipeline.ticker import Ticker
-from .records import record_context
+from .records import masked_options, record_context
 from .roundtrip_edits import edit_set, original_hashes
 from .roundtrip_encode import encode_all, ways_back
 from .roundtrip_plan import MODES, PlanItem, describe, plan
@@ -175,9 +175,11 @@ def _packing(rt, item: PlanItem, container: Path, ctx):
     return attempt
 
 
-def _apply(rt, item: PlanItem, target: Path, ctx) -> dict:
+def _apply(rt, item: PlanItem, target: Path, ctx, options: dict | None = None) -> dict:
     if item.slot == "override":
         return _override(item, target)
+    owner = getattr(rt.slots.get(item.slot), "owner", "core")
+    ctx = owned(ctx, rt, owner, options)  # the packer's plugin options: the ini's + this run's
     container = ws.member_path(target, item.container)
     head = {"container": item.container, "slot": item.slot}
     if container is None:  # a link or a crafted path would lead out of the copy
@@ -218,10 +220,12 @@ def _apply(rt, item: PlanItem, target: Path, ctx) -> dict:
 
 def repack(rt, workspace: Path, target: Path | None, sink=None, cancel=None, **how) -> dict:
     """Plan (apply=False) or build a patched copy of the game with the workspace edits.
-    how: `apply` (default True) and `mode`: "mod" (default: what leaves the game's own files
-    untouched, where the engine has it) or "overwrite" (the container rewritten in the copy);
-    doc 18.3."""
+    how: `apply` (default True), `mode`: "mod" (default: what leaves the game's own files
+    untouched, where the engine has it) or "overwrite" (the container rewritten in the copy),
+    and `options`: plugin id -> {key: value}, this run's plugin options over the ini's (a
+    secret one travels in memory only: the report keeps `<secret>`); doc 18.3."""
     apply, mode = how.pop("apply", True), how.pop("mode", "mod")
+    options = {str(k): dict(v) for k, v in (how.pop("options", None) or {}).items()}
     if how:
         raise TypeError(f"repack() got unexpected options {sorted(how)}")
     if mode not in MODES:
@@ -241,7 +245,8 @@ def repack(rt, workspace: Path, target: Path | None, sink=None, cancel=None, **h
         "edits": len(edits) + len({e.way.derived for e in back}),
         "plan": describe(items),
         "skipped": skipped + one_way,
-        "warnings": [*warnings, *_reminders(rt, items, game)],
+        "warnings": [*warnings, *_reminders(rt, items, game), *_unused(rt, options)],
+        "options": masked_options(rt, options),
         "context": record_context(rt),  # effective ini, bindings, tool versions (doc 12.3)
     }
     if not apply or not items:
@@ -249,12 +254,25 @@ def repack(rt, workspace: Path, target: Path | None, sink=None, cancel=None, **h
     if target is None:
         raise ViwoError("invalid_request", "no target folder for the patched copy")
     with workspace_lock(target):  # two builds into one target cannot interleave
-        return _build(rt, game, target, items, report, (sink, cancel or CancelToken()))
+        control = (sink, cancel or CancelToken(), options)
+        return _build(rt, game, target, items, report, control)
+
+
+def _unused(rt, options: dict) -> list[str]:
+    """Options this run cannot use, said: an owner not loaded, a key its plugin does not declare."""
+    out = []
+    for owner, values in sorted(options.items()):
+        plugin = rt.plugins.get(owner)
+        declared = {o.key for o in plugin.manifest.options} if plugin else set()
+        unknown = sorted(set(values) - declared)
+        why = "a key the plugin does not declare" if plugin else "no such plugin loaded"
+        out += [f"option {owner}.{k}: {why}, not used" for k in unknown]
+    return out
 
 
 def _build(rt, game: Path, target: Path, items: list[PlanItem], report: dict, control) -> dict:
-    """control: (progress sink or None, cancel token)."""
-    sink, cancel = control
+    """control: (progress sink or None, cancel token, plugin options)."""
+    sink, cancel, options = control
     before = snapshot(game)
     rt.temp_root.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="viwo-repack-", dir=rt.temp_root))
@@ -264,11 +282,11 @@ def _build(rt, game: Path, target: Path, items: list[PlanItem], report: dict, co
         ctx = core_context(rt, "repack", target, work, sink, cancel)
         ctx.staging = work / "out"
         (work / "scratch").mkdir(parents=True, exist_ok=True)
-        report["results"] = encode_all(rt, items, work, ctx)  # failures: results of their own
+        report["results"] = encode_all(rt, items, work, ctx, options)  # failures: own results
         for item in (i for i in items if i.members):
             if ctx.cancel.cancelled:
                 raise ViwoError("cancelled", "repack cancelled; the patched copy is incomplete")
-            report["results"].append(_apply(rt, item, target, ctx))
+            report["results"].append(_apply(rt, item, target, ctx, options))
     finally:
         shutil.rmtree(work, ignore_errors=True)
     report["verified"] = all(not r["failed"] for r in report["results"])

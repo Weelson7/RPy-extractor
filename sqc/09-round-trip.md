@@ -202,10 +202,12 @@ not written makes the item fail, never a plain `verified` (rule: never silent).
 
 ## SQC-RT-15 (P1) Defold: an edited encrypted resource goes back encrypted
 
-Steps: in `defold-enc` edit `luac\enc.luac` (`return 2`); repack; re-extract the copy.
+Steps: in `defold-enc` replace `luac\enc.luac` with the single line `return 2` (an edit LZ4 saves
+nothing on); repack; re-extract the copy.
 
 Expected: `game.arci -> pack.arci`, verified; the copy's `enc.luac` is re-encrypted with the same
-key (doc 2: `an edited encrypted resource re-encrypted`) and re-extracts to the edit.
+key and kept LZ4 (doc 18.4: an encrypted resource stays LZ4, the block a key is verified by) and
+re-extracts to the edit with no `not decrypted` warning.
 
 ## SQC-RT-16 (P1) A user keystore signs the rebuilt APK
 
@@ -254,6 +256,6 @@ scripts name without its folder (`storage="sky0"`).
 | SQC-RT-12 | PASS | four copies verified, edits and untouched members read back | agent | 2026-11-23 |
 | SQC-RT-13 | PASS | `Encoding png/logo.png -> Content/logo.xnb (decode.xnb)`, verified; back 6x2, pixels equal | agent | 2026-11-23 |
 | SQC-RT-14 | PASS (CLI) | 1.40.3: under `Packed  : game.apk verified` the console prints one `note:` line per packer note (the signature files left out, the alignment, `left UNSIGNED: ...`; with the fake signer `signed with a debug key: ...`). A .NET resource that was not written now fails its verify (`FAILED: resources/Other.resources`, `NOT verified`; unit-tested). UI RESULT not re-run (it already listed the notes) | agent | 2026-12-02 |
-| SQC-RT-15 | FAIL | `Verify game.arci: 1 member(s) FAILED`, `Packed : game.arci FAILED: enc.luac`, `NOT verified`; re-extracting the copy: `game.arci: 1 encrypted resource(s) not decrypted (no verified key): enc.luac` | agent | 2026-11-23 |
-| SQC-RT-16 | FAIL | `[options.android] keystore` and `key_alias` are dropped as `secrets are not allowed in the ini` (the ini's secret-word filter matches "key"), so the debug key signed it; `viwo repack` has no `--option` (`unrecognized arguments`), and `POST /api/repack` takes no options: the passwords have no way in | agent | 2026-11-23 |
+| SQC-RT-15 | PASS | version 1.41.0: `Plan : game.arci -> pack.arci (1 member(s))`, `Verify game.arci: verified`, `Result : ... (verified)`; the copy's entry is LZ4 + encrypted (flags 3, 9 bytes in 10); re-extracting the copy: `OK game.arci: 2 file(s) via arci-builtin`, `enc.luac` reads `return 2`, no warning | agent | 2026-12-02 |
+| SQC-RT-16 | PASS CLI + API; NOT RUN UI | version: 1.41.0. `keystore` and `key_alias` from the ini are kept (only `keystore_password` in the ini is refused); `viwo repack --option android.keystore_password=... --option android.key_password=...` and `POST /api/repack` with `pluginOptions`: the signer got `--ks ...\my.jks --ksAlias me --ksPass <pw> --ksKeyPass <pw>`, `report.json` notes `signed with the keystore my.jks` and holds the passwords as `<secret>`; neither password in any file of the copy, workspace, logs or temp (an argument-logging fake signer on `android-signer-fake.ini`) | agent | 2026-12-02 |
 | SQC-RT-LOAD | NOT RUN | needs a game window and eyes. Earlier: PASS for Ren'Py, Unity, RPG Maker MV, KiriKiri, Genie, Doom, Unreal (`sqc/proof/`, 1.20.72 and later) | | |

@@ -118,21 +118,25 @@ def pack_entry(version: int, entry: Entry) -> bytes:
 
 
 def _encrypt(body: bytes, entry: Entry, key: bytes | None) -> bytes:
-    """`body` encrypted when the entry is an encrypted one and a key is at hand (the compress-
-    then-encrypt order the bundler uses), else `body` unchanged."""
-    if entry.flags & ENCRYPTED and key:
-        from .crypt import crypt
+    """`body` encrypted when the entry is an encrypted one (the compress-then-encrypt order the
+    bundler uses), else unchanged; an encrypted entry without a key is never written plain."""
+    if not entry.flags & ENCRYPTED:
+        return body
+    if not key:
+        raise ValueError("an encrypted resource cannot be written back without a verified key")
+    from .crypt import crypt
 
-        return crypt(body, key)
-    return body
+    return crypt(body, key)
 
 
 def stored_form(entry: Entry, data: bytes, lz4, key: bytes | None = None) -> tuple[Entry, bytes]:
     """An edited resource as the archive holds it: LZ4 when the original was and it saves at
-    least 5 % (Defold's own rule), then encrypted when the original was, else as it is."""
+    least 5 % (Defold's own rule), then encrypted when the original was, else as it is. An
+    encrypted LZ4 resource stays LZ4 whatever it saves: its block is the only check a key can be
+    verified by (`_pick_key`), and the engine inflates a compressed entry whatever its ratio."""
     if entry.flags & COMPRESSED and lz4 is not None:
         packed = lz4.block.compress(data, mode="high_compression", store_size=False)
-        if len(packed) <= 0.95 * len(data):
+        if entry.flags & ENCRYPTED or len(packed) <= 0.95 * len(data):
             return replace(entry, size=len(data), packed=len(packed)), _encrypt(packed, entry, key)
     flags = entry.flags & ~COMPRESSED
     return replace(entry, size=len(data), packed=RAW, flags=flags), _encrypt(data, entry, key)

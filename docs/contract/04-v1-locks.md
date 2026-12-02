@@ -100,9 +100,9 @@ onDemand}`; `category` is the owning plugin or `core`.
                              an empty or {"app": "viwo"} marker also counts)
   <ext>/...                  files grouped by lowercased extension, no dot
   noext/...                  files without an extension
-  .trash/groups/<ext>[_N]/   group trash
-  .trash/items/<rel path>    item trash (sorting window)
-  .trash/merger/...          merger inputs trashed after a build
+  .trash/groups/<ext>[_N]/   group trash (TRASH, KEEP ONLY SELECTED)
+  .trash/items/<rel path>    item trash: single files under their own workspace path (SORT,
+                             CLEANUP, the merger's "trash after build")
   .extraction_metadata/      provenance.jsonl; runs/<job id>.json and capture-<stamp>.json
   .sanitizer/                plans and journals (doc 5)
   .analysis/<analyzer>/<target key>/    analyzer output (doc 6); .analysis/diff/<old>--<new>/
@@ -128,7 +128,18 @@ onDemand}`; `category` is the owning plugin or `core`.
 - **Reserved:** every top-level folder starting with `.` is never listed, counted, sorted,
   merged, or trashed by retain groups.
 - **Names:** collisions `name__N.ext`; undo `name__undoN.ext`; group trash `<ext>_N`; restored
-  groups `<ext>__N`. v1 trash trees are migrated to the three areas on first open.
+  groups `<ext>__N`.
+- **One trash** (`core/curation/trash.py`): every file under `.trash/` counts under one key in
+  `/api/status` `trashed` (a group version under its group, an item under the first part of its
+  path, any other file, such as the flat `.trash/merger/` earlier versions wrote, under its
+  type's folder name), so `totalTrashed` is what is on disk. RESTORE on a key brings back the
+  newest group version and every item and loose file of that key, each item to its own path,
+  a loose file to the path provenance still names for it (exactly one missing file of that name
+  in that group), else to `<type>/<name>`; DELETE removes all of it; CLEAR TRASH removes all of
+  `.trash/` and answers the files deleted (`cleared`), per key in its log. `cleanupUndo` counts
+  the trashed files a CLEANUP undo still brings back; when such a file leaves the trash through
+  RESTORE, DELETE or CLEAR TRASH the answer says so and the cleanup journal lets it go (doc
+  5.2).
 - **Lock:** one lock per workspace, in-process and across processes
   (`.extraction_metadata/lock`); writing jobs hold it (doc 12.3). A workspace folder created for
   a job gets the lock too and is removed again when left empty. The lock file records its

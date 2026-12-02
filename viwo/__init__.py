@@ -1,4 +1,4 @@
 """Vidya Wormhole (ViWo): game asset extraction and curation framework."""
 
-__version__ = "1.40.3"
+__version__ = "1.41.0"
 CONTRACT_VERSION = "1.2"

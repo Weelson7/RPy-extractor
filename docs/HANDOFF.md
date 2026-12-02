@@ -186,7 +186,8 @@ left, by cause:
   `resources.arsc` (obfuscated names, non-standard chunks, very large tables), an `.apkm` (zip encryption is
   `needs_key`; an encryption of its own would come out as opaque members, not recognised), a real
   Unity/Unreal/Godot APK through the wrapper re-detection, the user-keystore path with a real
-  keystore, installing a rebuilt APK on a device (not ViWo's job). Open: `classes.dex` is
+  keystore and the real signer (proven with a fake signer: keystore and alias from the ini, the
+  passwords given for the run), installing a rebuilt APK on a device (not ViWo's job). Open: `classes.dex` is
   extracted, not decompiled (no dex decompiler pinned); edits inside a bundle's APK have no way
   back (nested container, doc 18.3); an engine exported from an APK is not exported again from
   its OBB (one export per engine per run, doc 3.1); no Android IL2CPP analysis target.

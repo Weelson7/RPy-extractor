@@ -160,7 +160,7 @@ def build_one(tg: Target, rels: list[str], s: Settings, name: str) -> dict:
     if not result.ok:
         raise ViwoError("failed", f"Merge failed: {(result.stderr or result.stdout)[-800:]}")
     _say(sink, f"Wrote {target.name}")
-    trashed = trash_files(workdir, files, "merger") if s.trash_after else 0
+    trashed = trash_files(workdir, files) if s.trash_after else 0  # the workspace's item trash
     return {
         "success": True,
         "outputPath": str(target),

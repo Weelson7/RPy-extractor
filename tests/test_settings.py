@@ -78,6 +78,11 @@ class SettingsFileTests(unittest.TestCase):
                     write_settings(ini, bad)
                 self.assertEqual(err.exception.code, "invalid_request")
             self.assertEqual(ini.read_text(encoding="utf-8"), INI)  # untouched
+            signing = {"keystore": "C:/keys/my.jks", "key_alias": "me"}  # declared, not secret
+            self.assertEqual(write_settings(ini, {"options": {"android": signing}}), [])
+            self.assertIn("keystore = C:/keys/my.jks\nkey_alias = me", ini.read_text("utf-8"))
+            with self.assertRaises(ViwoError):  # declared secret: never written
+                write_settings(ini, {"options": {"android": {"keystore_password": "x"}}})
 
 
 class SettingsApiTests(unittest.TestCase):

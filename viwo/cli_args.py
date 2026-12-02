@@ -132,6 +132,7 @@ def tool_commands(command) -> None:
     rk.add_argument("--out", type=Path, help="target folder for the patched copy")
     rk.add_argument("--plan", action="store_true", help="only show what would be written")
     rk.add_argument("--mode", choices=["mod", "overwrite"], default="mod", help=MODE_HELP)
+    rk.add_argument("--option", action="append", default=[], help="plugin.key=value (secrets too)")
     capture_command(command)
     runtime_commands(command)
     agent_commands(command)

@@ -5,9 +5,10 @@ import { api } from "../api.js";
 import { h, fill, btn, panel, badge, seg, viewHead, assure, toast, toastErr, busy, pref, logLine, fmtNum, bus, emit, stat, browseBtn, empty } from "../ui.js";
 import { jobProgress, withSkeleton } from "../progress.js";
 import { issueList, noExtraction, resultBody, failure, SHORT } from "./repack-plan.js";
+import { chosen, planPlugins, planOptions } from "./plugin-options.js";
 import { registerView, code } from "../registry.js";
 
-const S = { plan: null, err: null, running: false, ws: null, mode: pref("assetsMode") || "mod" };
+const S = { plan: null, err: null, running: false, ws: null, mode: pref("assetsMode") || "mod", plugins: [], options: {} }; // options: this page only
 const el = {};
 const MODES = {
   mod: ["MOD", "the game's own files stay as they are: an override archive or loose files the engine loads over them, where the engine has one"],
@@ -27,6 +28,7 @@ function mount(root) {
   el.progPanel = panel(`${code("assets")}.D`, "WRITE", null, el.prog.el);
   el.progPanel.hidden = true;
   el.result = h("div", {});
+  el.opts = h("details", { class: "optgroup", open: true, hidden: true });
   el.sum = h("div", { class: "ab-sum mono" });
   el.why = h("span", { class: "ab-why" });
   el.write = btn("WRITE", write, "primary lg");
@@ -38,11 +40,15 @@ function mount(root) {
     h("div", { class: "grid2" },
       h("div", { class: "col" }, panel(`${code("assets")}.A`, "MOD OR OVERWRITE", null, el.mode, el.modeNote),
         panel(`${code("assets")}.B`, "EDITED FILES BY CONTAINER", el.planBtn, el.stats, el.plan)),
-      h("div", { class: "col" }, panel(`${code("assets")}.C`, "CANNOT GO BACK", null, el.gone), targetPanel(), el.progPanel, el.result)),
+      h("div", { class: "col" }, panel(`${code("assets")}.C`, "CANNOT GO BACK", null, el.gone), targetPanel(), el.opts, el.progPanel, el.result)),
     h("div", { class: "actionbar" }, el.sum, el.why, el.write));
   bus.addEventListener("wspath", (e) => switchTo(e.detail.path || ""));
   switchTo(bus.ws?.path || "");
+  api.plugins().then((list) => { S.plugins = list; render(); }).catch(() => {}); // no list: no option fields, WRITE still runs
 }
+
+/** The options of the plugins that pack or encode the plan (the keystore that signs an APK…). */
+const pluginOptions = () => chosen(planPlugins(S.plugins, S.plan), S.options);
 
 function targetPanel() {
   const browse = browseBtn(el.target, (path) => { pref(`repackOut:${S.ws}`, path); bar(); });
@@ -69,7 +75,7 @@ function switchTo(path) {
 
 async function plan() {
   try {
-    S.plan = await withSkeleton(el.plan, "FINDING YOUR EDITS AND THEIR WAY BACK…", () => api.repack({ plan: true, mode: S.mode }), 5);
+    S.plan = await withSkeleton(el.plan, "FINDING YOUR EDITS AND THEIR WAY BACK…", () => api.repack({ plan: true, mode: S.mode, pluginOptions: pluginOptions() }), 5);
     S.err = null;
   } catch (err) {
     Object.assign(S, { plan: null, err });
@@ -107,6 +113,7 @@ function render() {
   fill(el.gone, p ? [issueList("ONE WAY OR BLOCKED", p.skipped), issueList("WARNINGS", p.warnings),
     !p.skipped.length && !p.warnings.length ? h("p", { class: "note" }, "Every edited file has a way back.") : null]
     : h("p", { class: "note" }, "Plan to see which edited files cannot go back (audio and video stay one way: their encoders are proprietary)."));
+  planOptions(el.opts, S.plugins, S.plan, S.options, "as");
   bar();
 }
 
@@ -137,7 +144,7 @@ async function write() {
   await el.prog.start();
   el.prog.log.append(logLine(`// ASSETS :: ${MODES[S.mode][0]} → ${out}`));
   try {
-    const res = await api.repack({ out, mode: S.mode });
+    const res = await api.repack({ out, mode: S.mode, pluginOptions: pluginOptions() });
     S.plan = res;
     render();
     await el.prog.finish(res.verified ? "ok" : "fail", res.verified ? "WRITTEN · VERIFIED" : "WRITTEN · NOT VERIFIED");

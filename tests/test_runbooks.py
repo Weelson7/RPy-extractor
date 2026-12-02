@@ -204,6 +204,14 @@ class RunbookTests(unittest.TestCase):
             code, out, _ = run(["--json", *argv, "--from", "4"])  # Enter confirms a step you do
         asked.assert_called_once()
         self.assertIsNone(json.loads(out)["data"]["stoppedAt"])
+        with (  # NUL passes for a terminal on Windows and ends at once: nobody answered
+            mock.patch.object(cli_guides.sys, "stdin", mock.Mock(isatty=lambda: True)),
+            mock.patch("builtins.input", side_effect=EOFError),
+        ):
+            code, out, _ = run(["--json", *argv, "--from", "4"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["data"]["stoppedAt"], 4)
+        self.assertIn("step 4 is yours", json.loads(out)["warnings"][-1])
         argv = ["--ini", ini, "runbook", "find-and-patch-live", "--run", "--workspace", str(ws)]
         code, _, err = run([*argv, "--set", f"game={game}"])
         self.assertEqual(code, 2)

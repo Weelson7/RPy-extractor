@@ -29,8 +29,13 @@ PluginOption { key, label, kind: string|secret|bool|int|float|choice|path, defau
 ```
 
 `option_bool(options, key)` is the one reading of a `bool` option (`on/true/1/yes`). Options of
-kind `secret` (Unreal AES key, Godot encryption key) are never logged, never written to the ini,
-and stored as `<secret>` in run records.
+kind `secret` (Unreal AES key, Godot encryption key, an Android keystore's password) are never
+logged, never written to the ini, and stored as `<secret>` in run records and reports; they are
+given per run (`--option`, the request's `pluginOptions`). What is secret is what the plugin
+declares; a key it does not declare is taken as secret when its name looks like one (`key`,
+`secret`, `password`, `token`), and every option of a plugin that is not loaded
+(`core/records.py` `secret_keys`, doc 9.4). Options reach a plugin's backends through `ctx.options`
+in extraction and at pack time alike (doc 18.3).
 
 ## 2.2 Hooks
 

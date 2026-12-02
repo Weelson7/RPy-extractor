@@ -169,7 +169,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 
 | Item | State | Where / missing |
 |------|-------|-----------------|
-| 2.1 manifest fields, option kinds, `option_bool`, secrets masked | implemented | `contracts/plugin.py`; masking in `core/pipeline/runner.py` `_masked_options` |
+| 2.1 manifest fields, option kinds, `option_bool`, secrets masked | implemented | `contracts/plugin.py`; masking in `core/records.py` `secret_keys`, `masked_options` (run records, repack reports, recorded workflows) |
 | 2.1 derived capabilities | implemented | `core/wiring/conformance.py` `capabilities_of` |
 | 2.2 hooks with defaults | implemented | `contracts/plugin.py` `EnginePlugin` |
 | 2.2 `inventory()` | implemented | Source: every member its VPK directories list; the missing ones named in a verify warning (`pipeline/checks.py`) |
@@ -213,7 +213,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 4.1 token, JSON only, size limit, Host check, binding, containment, preview cookie for LAN peers | implemented | `api/server.py`; `tests/test_server.py`, `tests/test_review_fixes.py` |
 | 4.2 dependency item | implemented | `core/wiring/boot.py` `dependency_report` |
 | 4.3 layout, marker, ownership, re-extraction policy | implemented | `contracts/workspace.py`, `core/workspace.py` |
-| 4.3 trash areas and migration, collision names | implemented | `core/curation/trash.py`, `core/curation/sorting.py` |
+| 4.3 one trash (every file under `.trash/` counted, restored, deleted; the merger and cleanup in the item trash; cleanup's journal released and said), collision names | implemented | `core/curation/trash.py`, `core/curation/sorting.py`, `core/sanitizer_journal.py` (`in_trash`, `release`), `tests/test_trash_areas.py` |
 | 4.3 workspace lock across processes, new-folder lock | implemented | `core/workspace.py` `workspace_lock`, `LOCK_FILE` |
 | 4.3 lock owner checked first (pid, its start time, host), refreshed while held, age only for an owner on another machine | implemented | `core/workspace.py` `_stale`, `_keep_fresh`; `os/_started.py` `pid_started`; `tests/test_lock_owner.py` |
 | 4.4 events, line format, daily log, masking | implemented | `contracts/types.py` `ProgressEvent`, `api/app.py`, `web/js/progress.js` |
@@ -232,6 +232,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 5.2 plan pages, stale plan refused, journal, undo, undoable cancel | implemented | `core/sanitizer.py` |
 | 5.2 stamps (size, modification time) of each finding's file and its `basis`; a changed basis holds back only the actions resting on it, said in `skipped` | implemented | `core/sanitizer_check.py`, `core.duplicate`'s basis in `core/sanitizer_rules.py`; `tests/test_sanitizer.py` `StaleBasisTests` |
 | 5.2 files made journaled; undo removes them while unchanged, keeps and names an edited one | implemented | `core/sanitizer_journal.py`, `core/provenance.py` `add`/`forget` |
+| 5.2 trashed files that leave the trash through WORKSPACE are released from the journal, and that is said | implemented | `core/sanitizer_journal.py` `release`, `core/curation/trash.py` |
 | 5.3 routes and CLI (recipes with `unready`, `accept: all`, `--recipe`), CLEANUP's recipe picker with the LOSSY mark | implemented | `api/handlers_tools.py`, `cli_extra.py`, `cli_args.py`, `web/js/views/cleanup.js`, `web/js/views/cleanup-recipes.js` |
 
 ## 06 Static analysis (rungs A1-A4)
@@ -303,7 +304,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 9.2 sections and keys | implemented | `core/wiring/ini.py` |
 | 9.2 `extraction`, `sorting`, `merger` switches | implemented | checked (see 0.2) |
 | 9.3 boot sequence, exit codes 2/3/4 | implemented | `core/wiring/boot.py`, `cli.py`, `api/server.py` |
-| 9.4 validation, secrets refused, `viwo config check` | implemented | `core/wiring/ini.py`, `core/wiring/distros.py` |
+| 9.4 validation, secrets refused (by the plugin's declared kind; by name for a key no built-in declares), `viwo config check` | implemented | `core/wiring/ini.py` `secret_option`, `core/wiring/registry.py` `declared_options`, `core/wiring/settings.py`, `core/wiring/distros.py`; `tests/test_config.py`, `tests/test_settings.py` |
 | 9.2 `[slot_policy]` (`failover`, `main_only`) | implemented | `core/wiring/ini.py` `_read_policies`; shown by `viwo slots` and `viwo info` |
 | 9.5 `[hooks]` lifecycle hooks: before/after each job, environment, output as events, warnings only, timeout | implemented | `core/hooks.py`, `core/jobs.py` `JobRunner._run`, `core/wiring/ini.py` `_read_hooks`, `api/app.py`, `cli.py` `_as_job`; `tests/test_job_hooks.py`. The CLI commands that are no job kind fire none (listed in 9.5) |
 | 9.1 `--plugin <id>=on\|off`, `--slot <slot>=<main>[,<spare>]` for one run | implemented | `cli_boot.py`, `core/wiring/boot.py`; `tests/test_cli_overrides.py` |
@@ -430,6 +431,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 |------|-------|-----------------|
 | 18.2 provenance map, edit set, `_added/` | implemented | `core/provenance.py`, `core/roundtrip_edits.py` |
 | 18.3 repack steps, same-format rule, verification by re-extraction | implemented | `core/roundtrip.py` |
+| 18.3 plugin options at pack time (`--option`, API `pluginOptions`; each packer, verify and encoder sees its plugin's options; secrets `<secret>` in the report, unused options a warning) | implemented (tests; the Android keystore path through a fake signer, SQC-RT-16) | `core/roundtrip.py`, `core/context.py` `owned`, `core/roundtrip_encode.py`, `plugins/android/sign.py`; `tests/test_android.py`, `tests/test_roundtrip.py`, `tests/test_cli_text.py` |
 | 18.3 asset converters: the way back of decoded files (`Decoder.encode`, ENCODE, verify on the encoded bytes, every one-way file named) | implemented; real on Ren'Py scripts (1.22.4), the other ways back tests only | `core/roundtrip_encode.py`, `core/roundtrip_plan.py`; `tests/test_roundtrip_encode.py` |
 | 18.3 mod or overwrite (`--mode`, API `mode`, default `mod`; the item says which form and why) | implemented; `mod` real on Ren'Py (1.22.4), the rest tests only | `core/roundtrip_plan.py`, `EnginePlugin.loose_root` (Ren'Py), `Packer.drops` (`pack.rpa`); `tests/test_roundtrip.py`, `tests/test_roundtrip_encode.py` |
 | 18.3 way back of `decode.vtf` (PNG to uncompressed VTF) | implemented (tests only) | `plugins/source/vtf_write.py`; `tests/test_encoders.py` |
@@ -445,7 +447,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 18.3 way back of `decode.redscripts` (the edited source as `r6/scripts/<path>.reds` beside `final.redscripts`; the plan says the copy needs the redscript compiler) | implemented (tests only: fake redscript, the compiler not run on it) | `plugins/redengine/games/cyberpunk2077/scripts.py`, `Decoder.adds`/`back_note`, `core/roundtrip_encode.py`; `tests/test_redscripts.py` |
 | 18.3 way back of `decode.audio`, `decode.video`, `decode.bink2` | not possible under the rules (proprietary encoders): said per file | `Decoder.one_way` |
 | 18.4 pack slots | implemented | `plugins/*`, `backends/packers.py` |
-| 18.4 `pack.love`, `pack.clib`, `pack.arci`, `pack.gamemaker` (LÖVE's zip behind its executable, AGS libraries in their own version, Defold's bundle with its hashes and manifest kept and an encrypted resource re-encrypted, GameMaker's `FORM` member written in place at an unchanged size) | implemented (tests; real data for some: see the engine matrix) | `plugins/love2d`, `plugins/ags/pack.py`, `plugins/defold`, `plugins/gamemaker`; `tests/test_love2d.py`, `tests/test_ags.py`, `tests/test_defold.py`, `tests/test_gamemaker.py` |
+| 18.4 `pack.love`, `pack.clib`, `pack.arci`, `pack.gamemaker` (LÖVE's zip behind its executable, AGS libraries in their own version, Defold's bundle with its hashes and manifest kept and an encrypted resource re-encrypted and kept LZ4, so its key verifies on the copy, GameMaker's `FORM` member written in place at an unchanged size) | implemented (tests; real data for some: see the engine matrix) | `plugins/love2d`, `plugins/ags/pack.py`, `plugins/defold`, `plugins/gamemaker`; `tests/test_love2d.py`, `tests/test_ags.py`, `tests/test_defold.py`, `tests/test_gamemaker.py` |
 | 18.4 `pack.rcc`, `pack.pak`, `pack.pyi`, `pack.jar` (doc 13.8: Qt `.rcc`, Chromium `.pak`, PyInstaller exe and Java jar rebuilt; unchanged containers byte for byte where the format allows) | implemented (tests; pyfrozen's rebuild byte-faithful on a real PyInstaller exe) | `plugins/qt/pack.py`, `plugins/chromium/pack.py`, `plugins/pyfrozen/pack.py`, `plugins/java`; `tests/test_qt.py`, `tests/test_chromium.py`, `tests/test_pyfrozen.py`, `tests/test_java.py` |
 | 18.3/18.4 `pack.resources` (an edited .NET managed resource written in place when its size is unchanged; a size change refused by name) | implemented (tests; real framework DLL edited in place and read back, by hand) | `plugins/dotnet/pack.py`, `plugins/dotnet/resources.py`; `tests/test_dotnet.py` |
 | 18.3 way back of `decode.axml` (text XML to binary XML as aapt2 lays it out, resource ids and value types from the original; unchanged byte for byte; a new namespaced attribute refused by name) and `decode.arsc` (values in place, new strings appended to the global pool; unchanged byte for byte; a structure change refused by name) | implemented (tests only: fixtures written byte by byte; a re-encoded manifest was read by apksigner while signing, no real APK) | `plugins/android/axml_write.py`, `plugins/android/arsc_write.py`; `tests/test_android_formats.py`, `tests/test_android.py` (end to end) |
@@ -454,7 +456,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 18.6 target rules (the guard first, also for a reused copy), no anti-tamper code | implemented | `core/roundtrip.py` `prepare_copy`, `core/pipeline/guard.py` `guarded` |
 | 18.8 offset, RVA, AOB (overlapping matches counted), Keystone, capstone, bounded writes, overlapping patches refused, verify, export | implemented | `core/patchsets.py`, `core/patch_tools.py`; `tests/test_patchsets.py` |
 | 18.8 API | implemented | `POST /api/patch` and job kind `patch` |
-| 18.9 pack, check (adapts), ordered apply, conflicts, duplicate names | implemented | `core/mods.py`; `tests/test_mods.py` |
+| 18.9 pack, check (adapts), ordered apply (all checked before anything is written; a later mod laid over an earlier one's bytes), conflicts, duplicate names | implemented | `core/mods.py`, `core/mods_apply.py`; `tests/test_mods.py` |
 | 18.9 API | implemented | `POST /api/mod` and job kind `mod` |
 
 ## 19 Guides

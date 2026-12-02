@@ -4,6 +4,44 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.41.0 (2026-12-02)
+Ten things that did not work (`todo.md` A2), each reproduced first where it could be.
+- **Android signing with your own keystore** (SQC-RT-16). `keystore` and `key_alias` may sit in
+  `[options.android]`; the passwords are given for the run (`viwo repack --option
+  android.keystore_password=...`, the API's `pluginOptions`, or the secret fields PATCHED COPY and
+  ASSETS now show). **Repack passes plugin options to every plugin's packers, encoders and
+  verify**, the way extract does (so a Wolf RPG or Defold key reaches its packer too). An option
+  is secret because its plugin declares it so, not because its name contains "key"; the name rule
+  stays for options no loaded plugin declares. Reports store secrets as `<secret>`.
+- **The APK signer installs like any pinned tool** (SQC-DEP-10): `viwo slots` lists
+  `uber-apk-signer`, `viwo install uber-apk-signer` works, and the startup installer brings it,
+  so a rebuilt APK is signed on a fresh install. Packing never waits for it.
+- **Defold: an edited encrypted resource round-trips** (SQC-RT-15). The edit is encrypted again
+  with the same verified key and kept LZ4-compressed, so the patched copy verifies and re-extracts
+  with that key; an edit that cannot be encrypted because no key verifies is refused by name.
+- **One trash** (SQC-MERGE-04). The merger's "trash after build" puts the inputs in the workspace
+  trash under their own paths: WORKSPACE counts them, RESTORE brings each back where it was,
+  CLEAR TRASH says what it deletes. Files left in `.trash\merger\` by earlier versions are counted
+  and restorable; a file trashed from the workspace's top level is restorable too. When files a
+  cleanup trashed leave the trash from WORKSPACE, the answer says so and that cleanup's UNDO stops
+  listing them.
+- **Mods: all checked before anything is written, and a later mod is laid over an earlier one**
+  (`core/mods_apply.py`). A mod made for another version stops `viwo mod apply` before the copy is
+  made (`nothing was written`); two mods writing the same bytes, the later declaring `after`, end
+  with the later one's bytes and the earlier one's other changes (state `over`).
+- **The CPU profiler samples about every millisecond again** (SQC-DYN-09): about 1,200 samples a
+  second on a four-thread process (it was 5): the system-wide thread list is taken every quarter
+  second, not on every round.
+- **`[tools]` takes a command line** for a tool another program runs (`unluac = "C:/jdk/bin/java.exe"
+  -jar "C:/tools/unluac.jar"`), so the JDK-, Python- and .NET-run tools and the worker packages can
+  be pointed at from an ini; SETTINGS shows it as written.
+- **`viwo install` fails when nothing asked for went in** (exit 1, each reason named) instead of
+  answering `Installed: nothing` with exit 0; a part that failed stays a warning.
+- **A runbook step that is yours no longer crashes without a terminal** (SQC-GUIDE-04): with
+  input from `NUL` the run stops at that step and says so, as it does through a pipe.
+- **Guide files saved with a byte order mark are read** (PowerShell 5.1's `Set-Content -Encoding
+  utf8` writes one).
+
 ## 1.40.3 (2026-12-02)
 Five places where ViWo did something and did not say it (`todo.md` A3; owner's rule: never
 silent).

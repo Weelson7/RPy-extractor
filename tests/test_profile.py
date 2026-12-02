@@ -107,6 +107,18 @@ class SamplerTests(unittest.TestCase):
         self.assertGreater(rep["samples"], 10)  # a loaded machine samples less; a dozen suffice
         self.assertRegex(hot.lower(), r"python3\d*\.dll")
 
+    def test_the_thread_list_is_not_taken_again_on_every_round(self) -> None:
+        from unittest import mock
+
+        from viwo.os import _win_probe as probe
+
+        with mock.patch.object(probe, "threads_of", wraps=probe.threads_of) as listed:
+            samples, _ = probe.sample_threads(self.busy.pid, 1.0)
+        self.assertLessEqual(listed.call_count, 1 + int(1.0 / probe.RELIST) + 1)
+        # one thread sampled about every millisecond: hundreds a second, not the five a
+        # second that listing the system's threads on every round allowed
+        self.assertGreater(len(samples), 100)
+
     def test_viwo_profile_writes_its_report(self) -> None:
         from tests.test_cli import run
 

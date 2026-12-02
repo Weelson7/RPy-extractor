@@ -1,6 +1,7 @@
 """Startup ini parsing (doc 9): one flat file, one optional `base =` layer, strict checks."""
 
 import configparser
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -30,7 +31,7 @@ class StartupConfig:
     custom_dirs: tuple[Path, ...] = ()
     slots: dict[str, tuple[str, str]] = field(default_factory=dict)
     policies: dict[str, str] = field(default_factory=dict)  # [slot_policy] slot -> POLICIES
-    tools: dict[str, str] = field(default_factory=dict)
+    tools: dict[str, str | tuple[str, ...]] = field(default_factory=dict)
     options: dict[str, dict[str, str]] = field(default_factory=dict)
     hooks: dict[str, str] = field(default_factory=dict)  # [hooks] before_<kind> -> command
     hook_timeout: float = TIMEOUT  # [hooks] timeout, seconds; 0 = no limit
@@ -103,7 +104,7 @@ def _read_tables(cfg: configparser.ConfigParser, out: StartupConfig, base: Path)
             out.slots[slot.lower()] = (parts[0], parts[1])
     if cfg.has_section("tools"):
         out.tools = {  # an empty (or "auto") path means automatic, not the ini's own folder
-            k.lower(): str((base / v.strip()).resolve())
+            k.lower(): _tool(base, v.strip())
             for k, v in cfg["tools"].items()
             if v.strip() and v.strip().lower() != "auto"
         }
@@ -135,12 +136,27 @@ def _read_hooks(cfg: configparser.ConfigParser, out: StartupConfig) -> None:
             out.problems.append(f"[hooks] {key}: before_<kind> or after_<kind> ({kinds}); ignored")
 
 
+def secret_option(owner: str, key: str) -> bool:
+    """Doc 9.4: an option is secret because its plugin declares it so (kind `secret`); a key
+    no built-in declares (a drop-in's, an unknown plugin's, a misspelling) is taken as secret
+    when its name holds a secret word."""
+    from .registry import declared_options
+
+    kinds = declared_options(owner.lower()) or {}
+    return kinds[key.lower()] == "secret" if key.lower() in kinds else looks_secret(key)
+
+
+def looks_secret(key: str) -> bool:
+    """A key nothing declares: secret when its name holds a secret word."""
+    return any(word in key.lower() for word in SECRET_WORDS)
+
+
 def _read_options(cfg: configparser.ConfigParser, out: StartupConfig) -> None:
     for section in cfg.sections():
         if section.startswith("options."):
             plugin = section.split(".", 1)[1].lower()
             for key, value in cfg[section].items():
-                if any(word in key.lower() for word in SECRET_WORDS):
+                if secret_option(plugin, key):
                     out.problems.append(f"[{section}] {key}: secrets are not allowed in the ini")
                     continue
                 out.options.setdefault(plugin, {})[key] = value
@@ -202,6 +218,17 @@ def _sources(files: list[Path], out: StartupConfig) -> None:
         for section in cfg.sections():
             for key in cfg[section]:
                 out.sources[f"{section}.{key}"] = origin
+
+
+def _tool(base: Path, text: str) -> str | tuple[str, ...]:
+    """A `[tools]` value: a path (relative to the ini), or, for a tool another program runs, a
+    command line (`"C:/jdk/bin/java.exe" -jar "C:/tools/unluac.jar"`): the program, then its
+    fixed arguments, as written."""
+    whole = str((base / text).resolve())
+    if Path(whole).exists() or not any(mark in text for mark in ' "'):
+        return whole
+    words = [word.strip('"') for word in shlex.split(text, posix=False)]
+    return (str((base / words[0]).resolve()), *words[1:]) if len(words) > 1 else whole
 
 
 def load_ini(path: Path | None) -> StartupConfig:

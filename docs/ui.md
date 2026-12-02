@@ -170,13 +170,23 @@ row of buttons right after a note, a field, a table or another row inside a pane
 notice or a plain block stands 14 px clear of it (a flex or grid container keeps its own gap).
 The smoke test measures it on every view.
 
+## Workspace (STATIC)
+
+FILE TYPES lists every key the trash counts beside the kept groups (doc 4.3: one trash, so a
+file SORT, CLEANUP or the MERGER trashed shows in its type's IN TRASH and RESTORE brings it back
+to its own place). IN TRASH in the stats row is everything under `.trash/`; when some of it a
+CLEANUP UNDO could still bring back, its note says how many (`recoverable · n also by CLEANUP
+UNDO`), and so does the CLEAR TRASH confirmation. CLEAR TRASH is enabled whenever a file sits in
+the trash; its toast is the server's answer (`Deleted n trashed file(s)`, plus the CLEANUP note).
+
 ## Merger (STATIC)
 
 GROUPS lists the names that hold several numbered files (tick one, it becomes a video). A name
 with one file comes after, in one SINGLE FILES list with the count, each with its path and type
 and as tickable as a group (a file alone goes on the timeline by itself or beside the groups). The server answers the groups of several files first and
 counts the rest (`singleCount`), so the first page holds the merges; the header says groups,
-single files and files.
+single files and files. "Trash after build" moves the inputs into the workspace's item trash
+under their own paths (`N TRASHED` on the result); WORKSPACE counts and restores them.
 
 ## Assets (PATCHING)
 
@@ -193,6 +203,10 @@ container; it stays disabled, with the reason beside it, until a plan has someth
 and a folder is chosen.
 PATCHED COPY plans and writes with the same choice and names it in its summary line
 (`MOD (set in ASSETS)`).
+Both views show ENGINE OPTIONS once a plan names a slot of a plugin with options (its pack slot or
+an encoder's decode slot): the same fields as EXTRACT's (`views/plugin-options.js`), sent as the
+request's `pluginOptions` with PLAN and with WRITE / BUILD; a secret field (the Android keystore's
+passwords) is a password input whose value stays in the page, never in a pref (doc 18.3).
 
 ## Feedback
 

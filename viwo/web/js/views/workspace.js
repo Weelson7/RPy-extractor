@@ -40,7 +40,8 @@ function render() {
   const exts = st.allExtensions || [];
   el.totals.replaceChildren(
     stat("TYPES", fmtNum(exts.length), "file extensions"), stat("KEPT FILES", fmtNum(st.totalKept), "", "ok"),
-    stat("IN TRASH", fmtNum(st.totalTrashed), "recoverable", st.totalTrashed ? "warn" : ""), stat("SELECTED", fmtNum(S.selected.size), "tick types below"));
+    stat("IN TRASH", fmtNum(st.totalTrashed), st.cleanupUndo ? `recoverable · ${fmtNum(st.cleanupUndo)} also by CLEANUP UNDO` : "recoverable", st.totalTrashed ? "warn" : ""),
+    stat("SELECTED", fmtNum(S.selected.size), "tick types below"));
   el.retain.disabled = !S.selected.size;
   el.clear.disabled = !st.totalTrashed;
   if (!exts.length) {
@@ -106,11 +107,12 @@ async function retain() {
 }
 
 async function clearTrash() {
-  if (!(await confirmBox("CLEAR TRASH", `Permanently delete all ${fmtNum(S.status.totalTrashed)} trashed file(s)? This cannot be undone.`,
+  const held = S.status.cleanupUndo ? ` ${fmtNum(S.status.cleanupUndo)} of them were trashed by CLEANUP; its UNDO cannot bring those back afterwards.` : "";
+  if (!(await confirmBox("CLEAR TRASH", `Permanently delete all ${fmtNum(S.status.totalTrashed)} trashed file(s)? This cannot be undone.${held}`,
     { ok: "CLEAR FOREVER", danger: true }))) return;
   try {
-    await api.clearTrash();
-    toast("Trash cleared.", "ok");
+    const res = await api.clearTrash();
+    toast(res.message || "Trash cleared.", "ok");
   } catch (err) { toastErr(err); }
   emit("workspace");
 }

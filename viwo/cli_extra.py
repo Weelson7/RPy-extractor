@@ -17,10 +17,11 @@ from viwo.contracts.pipeline import (
     OnExisting,
 )
 from viwo.core.context import core_context, for_owner
-from viwo.core.pipeline.runner import SECRET
 from viwo.core.pipeline.unpack import unpack_all
+from viwo.core.records import SECRET
 from viwo.core.wiring.registry import cli_commands
 
+from . import cli_args
 from .cli_dynamic import attach, capture, runtime
 from .cli_guides import runbook, workbook
 from .cli_isolate import isolate
@@ -106,9 +107,10 @@ def _repack(rt, args) -> Envelope:
     if not args.plan and args.out is None:
         raise ViwoError("invalid_request", "give --out <folder> (or --plan)")
     note = event_printer(args)
+    how = {"apply": not args.plan, "mode": args.mode, "options": cli_args.options(args.option)}
     source = nullcontext() if args.plan else held(args.workspace, writes=False)
     with source:  # a build reads the workspace while no other process changes it
-        report = repack(rt, args.workspace, args.out, note, apply=not args.plan, mode=args.mode)
+        report = repack(rt, args.workspace, args.out, note, **how)
     return Envelope.success(report)
 
 
@@ -196,9 +198,8 @@ def _install(rt, args) -> Envelope:
         from viwo.core.indexes import DEFAULT_ROOT, install_game
 
         done = install_game(rt, DEFAULT_ROOT, args.game, args.game_version, note)
-        return Envelope.success(
-            {"installed": done["tools"] + list(done["scripts"]), "failed": done["failed"], **done},
-            list(done["failed"].values()),
+        return _installed(
+            {"installed": done["tools"] + list(done["scripts"]), "failed": done["failed"], **done}
         )
     items = check(rt, note or (lambda e: None))
     wanted = set(args.ids)
@@ -222,9 +223,17 @@ def _install(rt, args) -> Envelope:
     from viwo.core.thirdparty import home_of
 
     where = str(home_of(rt.config) / "third_party")
-    return Envelope.success(
-        {"installed": done, "failed": failed, "where": where}, list(failed.values())
-    )
+    return _installed({"installed": done, "failed": failed, "where": where})
+
+
+def _installed(data: dict) -> Envelope:
+    """What an install answers: when nothing asked for went in, a failure (exit 1) naming each
+    reason, never a success with nothing in it; a part that failed stays a warning."""
+    failed = data["failed"]
+    if failed and not data["installed"]:
+        why = "; ".join(f"{dep_id}: {reason}" for dep_id, reason in failed.items())
+        raise ViwoError("failed", f"nothing was installed ({why})")
+    return Envelope.success(data, list(failed.values()))
 
 
 def _config(args) -> Envelope:

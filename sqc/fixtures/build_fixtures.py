@@ -502,14 +502,14 @@ def android(base: Path, out: Path) -> None:
 @fixture("defold")
 def defold(base: Path, out: Path) -> None:
     """plain\\ (index v6: /main/title.txt LZ4-compressed, /main/main.luac) and encrypted\\ (one
-    resource LZ4 + XTEA with Defold's built-in key, as its bundler stores it), each with
-    game.dmanifest and game.projectc (tests.test_defold)."""
-    from tests.test_defold import enc_bundle, write
+    resource LZ4 + XTEA with Defold's built-in key, as its bundler stores it: a script LZ4 saves
+    5 % on), each with game.dmanifest and game.projectc (tests.test_defold)."""
+    from tests.test_defold import LUA, enc_bundle, write
     from viwo.plugins.defold.crypt import DEFAULT_KEY
 
     plain = {"/main/title.txt": (b"Jumper", True, False), "/main/main.luac": (b"lua", False, False)}
     write(base / "plain", plain, 6, random.Random(64))
-    enc_bundle(base / "encrypted", b"plain body", b"-- lua source\nreturn 1\n", DEFAULT_KEY)
+    enc_bundle(base / "encrypted", b"plain body", LUA, DEFAULT_KEY)
     for name in ("plain", "encrypted"):
         (base / name / "game.projectc").write_text("[project]\n")
 

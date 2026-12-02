@@ -74,15 +74,29 @@ def _keys(ctx) -> list[bytes]:
     return ([user.encode("utf-8")] if user else []) + [DEFAULT_KEY]
 
 
+def _checks(index) -> list:
+    return [e for e in index.entries if e.flags & ENCRYPTED and e.flags & COMPRESSED]
+
+
 def _pick_key(index, data_path: Path, candidates: list[bytes], lz4) -> bytes | None:
-    """The first candidate that decrypts a compressed+encrypted resource to a valid LZ4 block of
-    its declared size (the only self-verifying check Defold's hashes allow), or None when the
-    bundle has no such resource or none of the keys works."""
-    checks = [e for e in index.entries if e.flags & ENCRYPTED and e.flags & COMPRESSED]
+    """The first candidate that decrypts a compressed+encrypted resource (the longest: the
+    strongest check) to a valid LZ4 block of its declared size (the only self-verifying check
+    Defold's hashes allow), or None when the bundle has no such resource or no key works."""
+    checks = _checks(index)
     if lz4 is None or not checks:
         return None
+    check = max(checks, key=lambda e: e.stored)
     with open(data_path, "rb") as fh:
-        return next((key for key in candidates if _verifies(fh, checks[0], key, lz4)), None)
+        return next((key for key in candidates if _verifies(fh, check, key, lz4)), None)
+
+
+def _why_locked(index, lz4) -> str:
+    """Why encrypted resources stay locked (never anything of a key)."""
+    if lz4 is None:
+        return "the 'lz4' package is needed to verify a key"
+    if not _checks(index):
+        return "no verified key: no LZ4-compressed encrypted resource to verify one against"
+    return "no verified key: neither decryption_key nor the engine's default verifies"
 
 
 def _verifies(fh, entry, key: bytes, lz4) -> bool:
@@ -140,10 +154,10 @@ class ArciBuiltin(Unarchiver):
             return Outcome(OutcomeKind.FAILED, error=f"bad Defold archive: {exc}"[:300])
         notes = (note,) if note else ()
         if counts["locked"]:
-            first = ", ".join(counts["locked"][:3])
-            why = "no verified key" if lz4 else "the 'lz4' package is needed to verify a key"
-            n = len(counts["locked"])
-            notes += (f"{n} encrypted resource(s) not decrypted ({why}): {first}",)
+            first, n = ", ".join(counts["locked"][:3]), len(counts["locked"])
+            notes += (
+                f"{n} encrypted resource(s) not decrypted ({_why_locked(index, lz4)}): {first}",
+            )
         if counts["packed"]:
             notes += (f"{counts['packed']} LZ4 resource(s) need the 'lz4' Python package",)
         return Outcome(OutcomeKind.OK, counts["written"], notes=notes + names.save())
@@ -181,10 +195,9 @@ class ArciWriter(Packer):
             index, urls, _ = read_all(container)
             lz4 = _lz4()
             key = _pick_key(index, data, _keys(ctx), lz4)
-            edits, shared = _edits(urls, members)
-            editable = {e.digest for e in index.entries if not e.flags & ENCRYPTED or key}
-            if set(edits) - editable:
-                raise ValueError("an edit names an encrypted resource and no key was verified")
+            edits, shared, named = _edits(urls, members)
+            if key is None:
+                _refuse_locked(index, named, lz4)
             with open(data, "rb") as src, open(temps[1], "wb") as out:
                 blob = write_archive(index, src, edits, out, lz4, key)
             temps[0].write_bytes(blob)
@@ -200,10 +213,21 @@ class ArciWriter(Packer):
         return Outcome(OutcomeKind.OK, len(members), notes=notes)
 
 
-def _edits(urls: dict, members: dict[str, Path]) -> tuple[dict, str]:
-    """(content hash -> edited bytes, the members whose content other resources share)."""
+def _refuse_locked(index, named: dict, lz4) -> None:
+    """Edits to encrypted resources when no key verified: refused by name, never written plain."""
+    locked = sorted(
+        named[e.digest] for e in index.entries if e.flags & ENCRYPTED and e.digest in named
+    )
+    if locked:
+        why = _why_locked(index, lz4)
+        raise ValueError(f"encrypted, not written back ({why}): {', '.join(locked[:3])}")
+
+
+def _edits(urls: dict, members: dict[str, Path]) -> tuple[dict, str, dict]:
+    """(content hash -> edited bytes, the members whose content other resources share, content
+    hash -> the member that edits it)."""
     by_url = {u.lstrip("/"): d for d, us in urls.items() for u in us}
-    edits, shared = {}, []
+    edits, shared, named = {}, [], {}
     for member, path in sorted(members.items()):
         digest = by_url.get(member)
         if digest is None:
@@ -211,10 +235,10 @@ def _edits(urls: dict, members: dict[str, Path]) -> tuple[dict, str]:
                 digest = bytes.fromhex(member)
             except ValueError:
                 raise ValueError(f"{member}: not a resource of this archive") from None
-        edits[digest] = path.read_bytes()
+        edits[digest], named[digest] = path.read_bytes(), member
         if len(urls.get(digest, ())) > 1:
             shared.append(member)
-    return edits, ", ".join(shared[:3])
+    return edits, ", ".join(shared[:3]), named
 
 
 class DefoldPlugin(EnginePlugin):

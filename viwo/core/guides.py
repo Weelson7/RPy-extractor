@@ -31,7 +31,7 @@ def read(folder: Path, source: str, parse: Parse, problems: list[str]) -> dict[s
     found: dict[str, dict] = {}
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
         try:
-            guide = parse(json.loads(path.read_text(encoding="utf-8")))
+            guide = parse(json.loads(path.read_text(encoding="utf-8-sig")))
         except (OSError, ValueError, TypeError) as exc:  # one bad file never hides the rest
             guide = f"unreadable ({exc})"
         if isinstance(guide, dict) and guide["id"] in found:

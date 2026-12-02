@@ -73,9 +73,13 @@ def clear_trash(app: App, d: dict) -> dict:
 
     def run() -> dict:
         count, logs = trash.clear(folder)
+        for line in logs:
+            app.log(f"[WORKSPACE] {line.strip()}")
+        notes = [line for line in logs[1:] if not line.startswith("  - ")]  # CLEANUP's, if any
         return {
             "success": True,
             "type": "clear_all_trash",
+            "message": "; ".join([f"Deleted {count} trashed file(s)", *notes]),
             "cleared": count,
             "logs": logs,
             "summary": trash.summary(folder),

@@ -152,9 +152,11 @@ and the dynamic arm has no Android side.
 
 **Signing.** A rebuilt APK must be signed to install. `pack.apk` runs the pinned
 `uber-apk-signer` (Apache-2.0, one jar on the pinned JDK, its own process: zipalign, then
-apksigner v1/v2/v3, then its verify) with the keystore of `[options.android]` (`keystore`,
-`key_alias`, `keystore_password`, `key_password`: from the user, never logged or written; a
-failure's message is masked) or, without one, the tool's debug key, and says that an APK signed
+apksigner v1/v2/v3, then its verify) with the user's keystore (`keystore` and `key_alias` in
+`[options.android]` or given for the run; the secrets `keystore_password` and `key_password` only
+for the run: `viwo repack --option android.keystore_password=...`, the PATCHED COPY and ASSETS
+secret fields; never logged or written, a failure's message masked) or, without one, the tool's
+debug key, and says that an APK signed
 by another key installs only after the original app is uninstalled. No tool: the APK is written
 aligned and unsigned, and that is said.
 

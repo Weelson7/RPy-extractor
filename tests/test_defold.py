@@ -242,13 +242,23 @@ class DefoldTests(unittest.TestCase):
 
 
 def enc_bundle(folder: Path, plain: bytes, enc: bytes, key: bytes) -> Path:
-    """A version-6 bundle: one plain resource and one that is LZ4-compressed then XTEA-encrypted
-    with `key`, exactly as Defold's bundler stores an encrypted resource."""
+    """A version-6 bundle: one plain resource and one XTEA-encrypted with `key`, exactly as
+    Defold's bundler stores an encrypted resource: LZ4-compressed first when that saves at least
+    5 %, else stored as it is (then the bundle holds nothing a key can be verified by)."""
     folder.mkdir(parents=True, exist_ok=True)
     packed = lz4.block.compress(enc, store_size=False)
+    if len(packed) > 0.95 * len(enc):
+        packed, size_field, flags = enc, 0xFFFFFFFF, 1
+    else:
+        size_field, flags = len(packed), 3
     recs = {  # digest -> (stored bytes, size, packed field, flags)
         hashlib.sha1(plain).digest(): (plain, len(plain), 0xFFFFFFFF, 0),
-        hashlib.sha1(crypt(packed, key)).digest(): (crypt(packed, key), len(enc), len(packed), 3),
+        hashlib.sha1(crypt(packed, key)).digest(): (
+            crypt(packed, key),
+            len(enc),
+            size_field,
+            flags,
+        ),
     }
     order, arcd, offsets = sorted(recs), bytearray(), {}
     for d in order:
@@ -273,6 +283,10 @@ def enc_bundle(folder: Path, plain: bytes, enc: bytes, key: bytes) -> Path:
     return folder / "game.arci"
 
 
+LUA = b"-- lua source\n" + b"local x = 1\n" * 4 + b"return 1\n"  # LZ4 saves 5 %: stored LZ4
+USER_KEY = b"mysecretkey12345"
+
+
 class DefoldEncryptionTests(unittest.TestCase):
     def test_crypt_matches_the_defold_engine_vector(self) -> None:
         expected = bytes.fromhex("81b4a1042dace5cb7789ec1161c3dcfab9a325")
@@ -282,39 +296,94 @@ class DefoldEncryptionTests(unittest.TestCase):
     def test_the_builtin_default_key_decrypts_an_encrypted_resource(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            archive = enc_bundle(
-                root / "g", b"plain body", b"-- lua source\nreturn 1\n", DEFAULT_KEY
-            )
+            archive = enc_bundle(root / "g", b"plain body", LUA, DEFAULT_KEY)
             result, got = read(archive, root / "o")
-            self.assertEqual(got["enc.luac"], b"-- lua source\nreturn 1\n")
+            self.assertEqual(got["enc.luac"], LUA)
             self.assertEqual(got["plain.txt"], b"plain body")
             self.assertFalse(any("not decrypted" in n for n in result.notes), result.notes)
 
     def test_a_user_key_is_verified_and_a_wrong_key_is_refused_by_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            archive = enc_bundle(root / "g", b"plain", b"secret lua body", b"mysecretkey12345")
-            ArciBuiltin().extract(archive, root / "ok", octx("mysecretkey12345"))
-            got = {p.name: p.read_bytes() for p in (root / "ok").rglob("*") if p.is_file()}
-            self.assertEqual(got.get("enc.luac"), b"secret lua body")
-            bad = ArciBuiltin().extract(
-                archive, root / "bad", octx("")
-            )  # only the default is tried
+            body = b"-- secret lua body\n" * 3
+            archive = enc_bundle(root / "g", b"plain", body, USER_KEY)
+            _, got = read_with(archive, root / "ok", octx(USER_KEY.decode()))
+            self.assertEqual(got.get("enc.luac"), body)
+            bad = ArciBuiltin().extract(archive, root / "bad", octx(""))  # the default only
             names = {p.name for p in (root / "bad").rglob("*") if p.is_file()}
             self.assertNotIn("enc.luac", names)
             self.assertTrue(any("not decrypted" in n for n in bad.notes), bad.notes)
+            edit = root / "e.luac"
+            edit.write_bytes(b"return 2\n")
+            before = {p.name: p.read_bytes() for p in archive.parent.iterdir()}
+            done = ArciWriter().pack(archive, {"enc.luac": edit}, octx("wrongkey"))
+            self.assertEqual(done.kind, OutcomeKind.FAILED)
+            self.assertIn("enc.luac", done.error)
+            self.assertIn("no verified key", done.error)
+            self.assertEqual({p.name: p.read_bytes() for p in archive.parent.iterdir()}, before)
 
-    def test_an_edited_encrypted_resource_is_re_encrypted_on_the_way_back(self) -> None:
+    def test_any_edit_of_an_encrypted_resource_goes_back_encrypted_and_verifiable(self) -> None:
+        """SQC-RT-15: an edit LZ4 saves nothing on (short, random, empty) stays LZ4 + encrypted,
+        so the key still verifies against the patched bundle and the edit reads back; twice."""
+        rng = random.Random(65)
+        edits = [b"return 2\n", b"", b"x", rng.randbytes(300), b"local f = 1\n" * 40]
+        edits += [rng.randbytes(rng.randint(0, 200)) for _ in range(10)]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            archive = enc_bundle(root / "g", b"plain", b"old lua", b"mysecretkey12345")
-            edit = root / "new.luac"
-            new = b"local function noop() end\n" * 50  # compressible: stays LZ4 + encrypted
-            edit.write_bytes(new)
-            done = ArciWriter().pack(archive, {"enc.luac": edit}, octx("mysecretkey12345"))
-            self.assertEqual(done.kind, OutcomeKind.OK, done.error)
-            _, got = read_with(archive, root / "back", octx("mysecretkey12345"))
-            self.assertEqual(got["enc.luac"], new)
+            for case, new in enumerate(edits):
+                archive = enc_bundle(root / f"g{case}", b"plain", LUA, USER_KEY)
+                manifest_before = (archive.parent / "game.dmanifest").read_bytes()
+                digests = [e.digest for e in read_index(archive.read_bytes()).entries]
+                for turn in range(2):  # the patched copy edited again
+                    edit = root / f"e{case}-{turn}"
+                    edit.write_bytes(new[turn:])
+                    done = ArciWriter().pack(archive, {"enc.luac": edit}, octx(USER_KEY.decode()))
+                    self.assertEqual(done.kind, OutcomeKind.OK, done.error)
+                    out = root / f"b{case}-{turn}"
+                    _, got = read_with(archive, out, octx(USER_KEY.decode()))
+                    self.assertEqual(got, {"enc.luac": new[turn:], "plain.txt": b"plain"})
+                index = read_index(archive.read_bytes())
+                self.assertEqual([e.digest for e in index.entries], digests)
+                self.assertEqual({e.flags for e in index.entries}, {0, 3})
+                self.assertEqual((archive.parent / "game.dmanifest").read_bytes(), manifest_before)
+
+    def test_an_encrypted_edit_end_to_end_is_verified(self) -> None:
+        """The SQC-RT-15 path: extract with the built-in key, edit, repack, re-extract."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "Enc"
+            enc_bundle(game, b"plain body", LUA, DEFAULT_KEY)
+            (game / "game.projectc").write_text("[project]\n")
+            before = tree_hashes(game)
+            rt, request = runtime(root), ExtractionRequest(str(game), str(root / "ws"))
+            result = extract(rt, request, "j", lambda e: None, CancelToken())
+            self.assertEqual(result.runs[0].plugin_id, "defold", result.warnings)
+            next((root / "ws").rglob("enc.luac")).write_bytes(b"return 2\n")
+            report = repack(rt, root / "ws", root / "copy")
+            self.assertTrue(report["verified"], report)
+            back, got = read(root / "copy" / "game.arci", root / "back")
+            self.assertEqual(got, {"enc.luac": b"return 2\n", "plain.txt": b"plain body"})
+            self.assertFalse(any("not decrypted" in n for n in back.notes), back.notes)
+            self.assertEqual(tree_hashes(game), before)
+
+    def test_a_bundle_with_no_compressed_encrypted_resource_is_refused_with_the_reason(self):
+        """Defold stores a script LZ4 saves under 5 % on uncompressed: no key can be verified,
+        so the resource is named on the way out and an edit to it is refused, never written."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = enc_bundle(root / "g", b"plain", b"return 1\n", DEFAULT_KEY)
+            result = ArciBuiltin().extract(archive, root / "o", CTX)
+            self.assertTrue(
+                any("enc.luac" in n and "to verify one against" in n for n in result.notes)
+            )
+            before = {p.name: p.read_bytes() for p in archive.parent.iterdir()}
+            edit = root / "e.luac"
+            edit.write_bytes(b"return 2\n")
+            done = ArciWriter().pack(archive, {"enc.luac": edit}, CTX)
+            self.assertEqual(done.kind, OutcomeKind.FAILED)
+            self.assertIn("enc.luac", done.error)
+            self.assertIn("not written back", done.error)
+            self.assertEqual({p.name: p.read_bytes() for p in archive.parent.iterdir()}, before)
 
 
 def read_with(archive: Path, out: Path, ctx):

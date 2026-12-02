@@ -70,11 +70,20 @@ def _pc(k32, handle, wow64: bool) -> int | None:
     return (ctypes.c_uint32 if wow64 else ctypes.c_uint64).from_address(at + pc_at).value
 
 
+RELIST = 0.25  # seconds between two listings of the process's threads
+
+
 def _rounds(k32, pid: int, wow64: bool, until: float, cancel) -> list[tuple[int, int]]:
-    samples, handles = [], {}
+    """One (thread, pc) per thread per round, a round about every millisecond. The thread list
+    is a snapshot of the whole system (well over 100 ms on a busy machine), so it is taken
+    again only every RELIST seconds: a thread started meanwhile is sampled from the next
+    listing on, one that ended simply yields nothing."""
+    samples, handles, tids, listed = [], {}, [], None
     try:
         while time.monotonic() < until and not (cancel and cancel.cancelled):
-            for tid in threads_of(pid):
+            if listed is None or time.monotonic() - listed >= RELIST:
+                tids, listed = threads_of(pid), time.monotonic()
+            for tid in tids:
                 if tid not in handles:  # opened once per thread, closed at the end
                     handles[tid] = k32.OpenThread(THREAD_ACCESS, False, tid)
                 pc = _pc(k32, handles[tid], wow64) if handles[tid] else None

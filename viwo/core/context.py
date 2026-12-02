@@ -54,6 +54,15 @@ def for_owner(ctx: ExtractionContext, rt, owner: str, options: dict, **fields):
     return _with_keys(replace(ctx, **{**view, **fields}), rt)
 
 
+def owned(ctx: ExtractionContext, rt, owner: str, options: dict | None):
+    """A core job's `ctx` (repack) as the plugin `owner` sees it: its ini options with this
+    run's (`options`: plugin id -> {key: value}) over them; staging and scratch kept. A core
+    backend keeps `ctx` as it is."""
+    if owner not in rt.plugins:
+        return ctx
+    return for_owner(ctx, rt, owner, dict((options or {}).get(owner) or {}), staging=ctx.staging)
+
+
 def _with_keys(ctx: ExtractionContext, rt) -> ExtractionContext:
     ctx.keys = lambda slot: candidate_keys(rt, slot, ctx)
     return ctx

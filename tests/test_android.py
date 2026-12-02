@@ -14,6 +14,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from tests import android_build as b
 from tests.helpers import runtime, tree_hashes
@@ -33,13 +34,14 @@ from viwo.plugins.android.sign import DEBUG, UNSIGNED
 SIGNATURES = ("META-INF/MANIFEST.MF", "META-INF/CERT.SF", "META-INF/CERT.RSA")
 
 
-def ctx(root: Path, tool=None, run=None) -> SimpleNamespace:
+def ctx(root: Path, tool=None, run=None, options=None) -> SimpleNamespace:
     tools = SimpleNamespace(locate=lambda spec: tool)
     return SimpleNamespace(
         os=SimpleNamespace(tools=tools, process=SimpleNamespace(run=run)),
         scratch=root / "scratch",
         cancel=SimpleNamespace(cancelled=False),
         log=lambda *a, **k: None,
+        options=options or {},
     )
 
 
@@ -115,7 +117,7 @@ class PackageTests(unittest.TestCase):
                 edits["lib/x86/libnew.so"] = root / "e4"
                 for n, path in enumerate(edits.values()):
                     path.write_bytes(bytes([n]) * (100 + n))
-                done = ApkPacker({}).pack(apk, edits, ctx(root))
+                done = ApkPacker().pack(apk, edits, ctx(root))
                 self.assertEqual(done.kind, OutcomeKind.OK, done.error)
                 self.assertIn(UNSIGNED, done.notes)
                 self.assertTrue(any("3 old v1 signature" in n for n in done.notes))
@@ -138,13 +140,21 @@ class PackageTests(unittest.TestCase):
                 edits["classes.dex"].write_bytes(b"other")
                 self.assertEqual(ApkPacker().verify(apk, edits, None), ["classes.dex"])
 
+    def test_the_signer_is_a_listed_installable_tool_and_packing_never_waits_for_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = runtime(Path(tmp), "[plugins]\ngeneric = on\nandroid = on\n")
+            row = {i["id"]: i for i in rt.dependency_report()}["uber-apk-signer"]
+            self.assertTrue(row["installable"])  # `viwo install uber-apk-signer` knows it
+            self.assertIn("pack.apk", row["uses"])
+            self.assertEqual(rt.backends["apk-pack"].available(rt.os), (True, ""))
+
     def test_signing_with_the_debug_key_a_keystore_or_none(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             apk = root / "g.apk"
             apk.write_bytes(b.zip_of(b.apk_members(), b.STORED))
             tool = SimpleNamespace(argv_prefix=["java", "-jar", "signer.jar"])
-            done = ApkPacker({}).pack(apk, {}, ctx(root, tool, fake_signer))
+            done = ApkPacker().pack(apk, {}, ctx(root, tool, fake_signer))
             self.assertIn(DEBUG, done.notes)
             self.assertTrue(apk.read_bytes().endswith(b"SIGNED"))
             seen = []
@@ -156,10 +166,10 @@ class PackageTests(unittest.TestCase):
             (root / "my.jks").write_bytes(b"ks")
             settings = {"keystore": str(root / "my.jks"), "key_alias": "me"}
             apk.write_bytes(b.zip_of(b.apk_members(), b.STORED))
-            done = ApkPacker(settings).pack(apk, {}, ctx(root, tool, refusing))
+            done = ApkPacker().pack(apk, {}, ctx(root, tool, refusing, settings))
             self.assertTrue(any("needs an existing file" in n for n in done.notes))
             settings["keystore_password"] = "hunter2"
-            done = ApkPacker(settings).pack(apk, {}, ctx(root, tool, refusing))
+            done = ApkPacker().pack(apk, {}, ctx(root, tool, refusing, settings))
             note = next(n for n in done.notes if "signing failed" in n)
             self.assertNotIn("hunter2", note)
             self.assertIn("<secret>", note)
@@ -243,6 +253,52 @@ class EndToEndTests(unittest.TestCase):
                 self.assertIn(f"via {backend}", logs)
             self.assertIn("Re-detected unity inside game:game.xapk!base.apk", logs)
             shutil.rmtree(root / "ws", ignore_errors=True)
+
+    def test_a_users_keystore_signs_with_the_passwords_given_for_the_run(self) -> None:
+        """SQC-RT-16: keystore and key_alias from the ini (not secrets), the password for the run
+        only (`viwo repack --option`, the API's pluginOptions): on the signer's command line,
+        `<secret>` in the report, in no file written."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "Game"
+            game.mkdir()
+            (game / "game.apk").write_bytes(b.zip_of(b.apk_members(), b.STORED))
+            (root / "my.jks").write_bytes(b"ks")
+            ini = f"[options.android]\nkeystore = {root / 'my.jks'}\nkey_alias = me\n"
+            rt = runtime(root, ini)
+            self.assertFalse([p for p in rt.problems if "secret" in p], rt.problems)
+            request = ExtractionRequest(str(game), str(root / "ws"))
+            extract(rt, request, "j", lambda e: None, CancelToken())
+            next((root / "ws").rglob("AndroidManifest.text.xml")).write_text(EDITED, "utf-8")
+            tool = SimpleNamespace(argv_prefix=["signer"], path="signer")
+            seen, locate = [], rt.os.tools.locate
+
+            def find(spec):
+                return tool if spec.dep_id == "uber-apk-signer" else locate(spec)
+
+            def run(argv, **kw):
+                seen.append(argv)
+                return fake_signer(argv, **kw)
+
+            options = {"android": {"keystore_password": "hunter2"}, "nosuch": {"x": "1"}}
+            with (
+                mock.patch.object(rt.os.tools, "locate", find),
+                mock.patch.object(rt.os.process, "run", run),
+            ):
+                report = repack(rt, root / "ws", root / "copy", options=options)
+            argv = seen[0]
+            for flag, value in (
+                ("--ksAlias", "me"),
+                ("--ksPass", "hunter2"),
+                ("--ksKeyPass", "hunter2"),
+            ):
+                self.assertEqual(argv[argv.index(flag) + 1], value)
+            notes = [n for r in report["results"] for n in r.get("notes", [])]
+            self.assertIn("signed with the keystore my.jks", notes)
+            self.assertEqual(report["options"]["android"], {"keystore_password": "<secret>"})
+            self.assertIn("option nosuch.x: no such plugin loaded, not used", report["warnings"])
+            for path in (p for p in root.rglob("*") if p.is_file()):
+                self.assertNotIn(b"hunter2", path.read_bytes(), path)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,9 @@ the view calls; `00-README` "API checks" says how to call them): run that form w
 is at hand, and the UI form for the labels, focus and toasts.
 
 Trash layout under the workspace: `.trash\groups\<ext>[_N]\` (whole types),
-`.trash\items\<ext>\<file>` (single files from SORT and the sanitizer), `.trash\merger\` (merger
-inputs, SQC-MERGE-04).
+`.trash\items\<ext>\<file>` (single files from SORT, CLEANUP and the merger's "trash after
+build", SQC-MERGE-04). Every file under `.trash\` counts in `IN TRASH` (anything else there, such
+as the flat `.trash\merger\` of earlier versions, under its type).
 
 ## SQC-WS-01 (P0) File types, counts, open folder
 
@@ -108,7 +109,7 @@ API form: `POST /api/sort-trash {"path": "png/pic1.png"}`, `GET /api/status`, `P
 /api/restore {"folder": "png"}`, `POST /api/delete {"folder": "png"}`.
 
 Expected: 2: the row reads `KEPT 1`, `IN TRASH 2`, `PARTLY TRASHED`; `RESTORE` answers `restored 2
-file(s) trashed in SORT` (never `Nothing of png in the trash`): both are back in `png\`, each at
+file(s) trashed one by one, each to its own place` (never `Nothing of png in the trash`): both are back in `png\`, each at
 its own place, their provenance entries following. 3: the newest trashed version of the group
 and the files trashed in SORT all come back. 4: the confirmation names the type; afterwards
 `Permanently deleted the trashed png (1 files)` and nothing of png is left under `.trash\`
@@ -216,7 +217,7 @@ preview playing it, a player or an editor)`; it never names the whole workspace 
 | SQC-WS-03 | PASS API; NOT RUN UI | `Kept 2 types, moved 2 to trash`; `cleared 2`; marker kept | agent | 2026-11-23 |
 | SQC-WS-04 | PASS API; NOT RUN UI | the three answers as written | agent | 2026-11-23 |
 | SQC-WS-05 | PASS API; NOT RUN UI | preview 4/4/3 groups; convert `moved 4`, `pic__1.png` for the copy, provenance `adopted` lines; `C:\` and home refused with the sentence; again: `owned: true`, `moves 0` | agent | 2026-11-23 |
-| SQC-WS-06 | PASS API; NOT RUN UI | `kept 1`, `trashed 2`; `restored 2 file(s) trashed in SORT`; delete `(1 files)`, nothing png under `.trash` | agent | 2026-11-23 |
+| SQC-WS-06 | PASS API; NOT RUN UI | version: 1.41.0. `kept 1`, `trashed {"png": 2}`; `restored 2 file(s) trashed one by one, each to its own place`; step 3 `Restored png from trash as png; restored 2 file(s) ...`; delete `(1 files)`, nothing png under `.trash` | agent | 2026-12-02 |
 | SQC-SORT-01 | PASS API; NOT RUN UI | 8 items, the counts; keep; trash to `.trash\items\wav\beep1.wav` | agent | 2026-11-23 |
 | SQC-SORT-02 | PASS API; NOT RUN UI | rename to `png/renamed.png`; undo rename, trash, keep; 8 files back | agent | 2026-11-23 |
 | SQC-SORT-03 | NOT RUN | needs a browser | | |

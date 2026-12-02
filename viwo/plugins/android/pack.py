@@ -16,7 +16,7 @@ from viwo.contracts.slots import Packer, SlotDefinition
 from viwo.contracts.types import Outcome, OutcomeKind
 
 from . import zipfmt as z
-from .sign import sign
+from .sign import SIGNER, sign
 
 SIGNATURE = re.compile(r"META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))", re.IGNORECASE)
 STORED_NEW = (".so", ".arsc")  # new members Android reads in place (mapped): stored
@@ -95,9 +95,6 @@ class _ZipPacker(Packer):
     parses_untrusted_in_process = True  # doc 8.4: reads the package's zip
     unsign = False
 
-    def __init__(self, settings: dict | None = None) -> None:
-        self.settings = settings if settings is not None else {}
-
     def pack(self, container: Path, members: dict[str, Path], ctx) -> Outcome:
         temp = container.with_name(container.name + ".viwo-tmp")
         try:
@@ -107,7 +104,7 @@ class _ZipPacker(Packer):
             temp.unlink(missing_ok=True)
             return Outcome(OutcomeKind.FAILED, error=f"{container.name}: {exc}"[:300])
         if self.unsign:
-            notes += sign(container, ctx, self.settings)
+            notes += sign(container, ctx, dict(getattr(ctx, "options", None) or {}))
         return Outcome(OutcomeKind.OK, len(members), notes=tuple(notes))
 
     def verify(self, output: Path, members: dict[str, Path], ctx):
@@ -126,6 +123,13 @@ class _ZipPacker(Packer):
 
 class ApkPacker(_ZipPacker):
     backend_id, unsign = "apk-pack", True
+
+    def dependencies(self):
+        """The signer is listed, so `viwo slots` shows it and it installs like any pinned tool."""
+        return (SIGNER,)
+
+    def available(self, os) -> tuple[bool, str]:
+        return True, ""  # no signer: the APK is still rebuilt, left unsigned, and that is said
 
 
 class BundlePacker(_ZipPacker):

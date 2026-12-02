@@ -6,6 +6,7 @@ from the `viwo.plugins` entry-point group of installed packages. Every plugin is
 manifest id. A broken plugin disables only itself (D2).
 """
 
+import functools
 import importlib
 import importlib.metadata
 import importlib.util
@@ -274,6 +275,17 @@ def core_sources() -> tuple[tuple[SlotDefinition, ...], list[Backend]]:
         patch_tools.Patcher(),
         *tiers,
     ]
+
+
+@functools.lru_cache(maxsize=None)
+def declared_options(plugin_id: str) -> dict[str, str] | None:
+    """{option key: kind} a built-in plugin declares (doc 2.1; its module imported, nothing
+    started), or None: no built-in of that id (a drop-in, a misspelling) or it does not load."""
+    entry = BUILTIN_PLUGINS.get(plugin_id)
+    try:
+        return {o.key: o.kind for o in load_plugin(entry).manifest.options} if entry else None
+    except Exception:  # noqa: BLE001 (a broken plugin: the caller falls back to the name)
+        return None
 
 
 def known_ids(custom_dirs: Iterable[Path] = ()) -> set[str]:

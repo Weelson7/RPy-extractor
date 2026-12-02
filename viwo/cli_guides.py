@@ -83,15 +83,24 @@ def _say(args, line: str) -> None:
         print(line, file=sys.stderr)
 
 
+def _asked(prompt: str) -> str | None:
+    """The user's line at a terminal; None when nobody can answer: no terminal, or an input
+    that ends at once (NUL on Windows passes for a terminal)."""
+    if not sys.stdin.isatty():
+        return None
+    try:
+        return input(prompt)
+    except EOFError:
+        print(file=sys.stderr)
+        return None
+
+
 def _done_by_you(args, step: dict) -> bool:
     """A step the user does: its text (and workbook); True once confirmed at a terminal."""
     _say(args, f"  {step['text']}")
     if step["workbook"]:
         _say(args, f"  how, step by step: viwo workbook {step['workbook']}")
-    if not sys.stdin.isatty():
-        return False
-    input("  press Enter when it is done (Ctrl+C stops the run) ")
-    return True
+    return _asked("  press Enter when it is done (Ctrl+C stops the run) ") is not None
 
 
 def _run(rt, book: dict, args) -> tuple[dict, list[str]]:
@@ -134,10 +143,8 @@ def _go_on(args, differs: list[str]) -> bool:
     """A workflow step answered otherwise than recorded (doc 19.3): said; a terminal asks."""
     for line in differs:
         _say(args, f"  differs: {line}")
-    if not sys.stdin.isatty():
-        return False
-    reply = input("  the answer differs from the recording: continue? [y/N] ")
-    return reply.strip().lower() in ("y", "yes")
+    reply = _asked("  the answer differs from the recording: continue? [y/N] ")
+    return (reply or "").strip().lower() in ("y", "yes")
 
 
 def _action(app, book: dict, index: int, values: dict, args) -> dict:

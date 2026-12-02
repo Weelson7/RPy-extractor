@@ -6,6 +6,7 @@ import { slotText } from "./system.js";
 import { jobProgress, withSkeleton } from "../progress.js";
 import { renderResult, renderFailure, renderIdle, askDecision } from "./extract-result.js";
 import { openWorkspaceDialog } from "../workspace-dialog.js";
+import { optionSets, chosen } from "./plugin-options.js";
 
 const PRESETS = { IMAGES: ".png .jpg .jpeg .webp .gif .bmp .dds", AUDIO: ".ogg .mp3 .wav .opus .flac .m4a .wem .fsb",
   VIDEO: ".webm .mp4 .mkv .mov .avi .bik", TEXT: ".txt .json .rpy .xml .csv" };
@@ -151,28 +152,10 @@ function pluginsInPlay() {
   return S.plugins.filter((p) => S.detect?.auto?.includes(p.id));
 }
 
-function optionField(pid, opt) {
-  const store = (S.options[pid] ||= {});
-  const cur = store[opt.key] ?? opt.default ?? "";
-  const id = `opt-${pid}-${opt.key}`;
-  const set = (v) => { store[opt.key] = v; };
-  let input;
-  if (opt.kind === "bool") input = h("input", { type: "checkbox", id, checked: Boolean(cur), onchange: (e) => set(e.target.checked) });
-  else if (opt.kind === "choice") input = h("select", { class: "input", id, onchange: (e) => set(e.target.value) },
-    (opt.choices || []).map((c) => h("option", { value: c, selected: c === cur }, c)));
-  else input = h("input", { class: "input mono", id, value: String(cur), spellcheck: "false",
-    type: opt.kind === "secret" ? "password" : opt.kind === "int" ? "number" : "text", autocomplete: opt.kind === "secret" ? "off" : null,
-    oninput: (e) => set(opt.kind === "int" ? Number(e.target.value) : e.target.value) });
-  return h("div", { class: `field ${opt.kind === "bool" ? "inline" : ""}` },
-    h("label", { class: "lbl", for: id }, opt.label, opt.kind === "secret" ? badge("SECRET · NEVER STORED", "warn") : null), input);
-}
-
 function renderOptions() {
   const list = pluginsInPlay().filter((p) => p.options?.length);
   el.options.hidden = !list.length;
-  fill(el.options, h("summary", {}, `ENGINE OPTIONS · ${list.map((p) => p.name).join(", ")}`), list.map((p) => h("fieldset", { class: "optset" },
-    h("legend", {}, `${p.name} OPTIONS`, p.tosSensitive ? badge("TOS-SENSITIVE", "warn") : null),
-    p.options.map((o) => optionField(p.id, o)))));
+  fill(el.options, h("summary", {}, `ENGINE OPTIONS · ${list.map((p) => p.name).join(", ")}`), optionSets(list, S.options));
 }
 
 function renderCarve() {
@@ -225,11 +208,7 @@ const parseExts = (text) => text.split(/[\s,;]+/).filter(Boolean).map((e) => (e.
 function buildPayload(onExisting) {
   const gamePath = el.path.value.trim();
   if (blocker()) return toast(`Cannot run: ${blocker()}.`, "warn"), null;
-  const pluginOptions = {};
-  for (const p of pluginsInPlay()) {
-    const vals = Object.entries(S.options[p.id] || {}).filter(([, v]) => v !== "" && v != null);
-    if (vals.length) pluginOptions[p.id] = Object.fromEntries(vals);
-  }
+  const pluginOptions = chosen(pluginsInPlay(), S.options);
   const exts = parseExts(el.exts.value);
   const payload = { gamePath, selectedExts: exts.length ? exts : null, mixedPolicy: S.policy, pluginOptions,
     extractionType: S.mode === "auto" ? "auto" : S.mode === "single" ? S.single : "mixed",

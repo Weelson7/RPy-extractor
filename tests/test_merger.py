@@ -109,7 +109,7 @@ class MergerBuildTests(unittest.TestCase):
             self.assertTrue(Path(result["outputPath"]).stat().st_size > 0)
             self.assertEqual((result["outputName"], result["mergedCount"]), ("reel.mp4", 2))
             self.assertEqual(result["trashedCount"], 2)
-            self.assertTrue((work / ".trash/merger/01_frame.png").exists())
+            self.assertTrue((work / ".trash/items/01_frame.png").exists())
             with self.assertRaises(ViwoError):
                 build(rt, work, root / "out", {"selectedPaths": ["../escape.png"]})
 
@@ -184,6 +184,24 @@ class FakeEncodeTests(unittest.TestCase):
             )
             self.assertEqual(out.get("partial", False), "ghost" in picked)
             self.assertEqual("outputPath" in out, len(real) == 1)
+
+    def test_trash_after_build_lands_in_the_workspace_trash_and_comes_back(self) -> None:
+        """SQC-MERGE-04: the inputs go to the item trash under their own paths, so WORKSPACE
+        counts them under their type and RESTORE puts each back where it was."""
+        from viwo.core.curation import trash
+
+        rels = ["png/01_run.png", "png/sub/02_run.png", "png/03_run.png"]
+        for rel in rels:
+            make_png(self.work / rel)
+        payload = {"selectedCandidates": [{"name": "run"}], "trashAfterBuild": True}
+        out = build(self.rt, self.work, self.root / "o", payload)
+        self.assertEqual(out["trashedCount"], 3)
+        self.assertEqual(trash.trashed(self.work), {"png": 3})
+        self.assertFalse((self.work / ".trash/merger").exists())
+        ok, message = trash.restore_group(self.work, "png")
+        self.assertTrue(ok, message)
+        self.assertTrue(all((self.work / rel).is_file() for rel in rels))
+        self.assertEqual(trash.trashed(self.work), {})
 
     def test_the_command_settings_and_refusals(self) -> None:
         import random

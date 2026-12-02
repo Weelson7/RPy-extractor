@@ -1,9 +1,10 @@
 """Signing a rebuilt APK, a separate process: uber-apk-signer (Apache-2.0, one jar, run on the
 pinned JDK; it aligns with its bundled zipalign, signs v1/v2/v3 with apksigner and verifies).
-The user's keystore when `[options.android]` names one (its passwords from the user, never logged
-nor written), else the tool's debug key. Android installs an APK signed by another key only after
-the original app is removed: said every time the debug key is used. No tool: the APK is left
-unsigned and aligned, and that is said too."""
+The user's keystore when the `keystore` option names one (in `[options.android]` or given for the
+run; its passwords only for the run: `--option android.keystore_password=...` or the UI's secret
+fields, never logged nor written), else the tool's debug key. Android installs an APK signed by
+another key only after the original app is removed: said every time the debug key is used. No
+tool: the APK is left unsigned and aligned, and that is said too."""
 
 import shutil
 import tempfile
@@ -22,6 +23,10 @@ DEBUG = (
     "(its data goes with it), and it can never update the store's version"
 )
 TIMEOUT = 900
+INCOMPLETE = (
+    "the keystore option needs an existing file, key_alias and keystore_password (a secret, "
+    "given for the run: --option android.keystore_password=... or the UI's secret field)"
+)
 
 
 def _keystore(settings: dict) -> tuple[list[str], list[str], str]:
@@ -33,7 +38,7 @@ def _keystore(settings: dict) -> tuple[list[str], list[str], str]:
     password = str(settings.get("keystore_password") or "")
     key_password = str(settings.get("key_password") or password)
     if not Path(store).is_file() or not alias or not password:
-        return [], [], "the keystore option needs an existing file, key_alias and its password"
+        return [], [], INCOMPLETE
     args = ["--ks", store, "--ksAlias", alias, "--ksPass", password, "--ksKeyPass", key_password]
     return args, [password, key_password], ""
 

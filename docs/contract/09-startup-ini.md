@@ -83,6 +83,8 @@ unarchive.7z   = supplement         ; or run; supplement: both run, the spare ad
 [tools]
 ; <dependency id> = path to the executable (relative to the ini); wins over third_party/
 sevenzip = C:/Program Files/7-Zip/7z.exe
+; a tool another program runs: the command line, the program first, quotes around a path with spaces
+unluac = "C:/jdk/bin/java.exe" -jar "C:/tools/unluac.jar"
 
 [hooks]
 ; your own commands around every job (9.5); `%VAR%` is read as written
@@ -132,7 +134,13 @@ The web UI's landing screen runs the same preflight as a job (kind `preflight`).
 - An unknown plugin id, slot id or backend id, or a backend that does not serve the slot's
   family: a problem for that entry only; the default is used (`/api/distro` lists it).
 - `contract` with another major: exit 2.
-- A key in `[options.*]` containing `key`, `secret`, `password` or `token`: refused with a problem.
+- A secret in `[options.*]`: refused with a problem (here and when SETTINGS writes the ini). An
+  option is secret because its plugin declares it so (kind `secret`, doc 2.1); a key no built-in
+  plugin declares (a drop-in's, an unknown plugin's, a misspelling) is taken as secret when its
+  name contains `key`, `secret`, `password` or `token`. So `[options.android] keystore` (a path)
+  and `key_alias` (a string) are kept, `keystore_password` is refused. A secret is given per run
+  instead: `--option plugin.key=value` (extract, replay, unpack, repack) or the request's
+  `pluginOptions` (the UI's secret fields).
 - A `[hooks]` key that is not `timeout`, `before_<kind>` or `after_<kind>` (a job kind of doc
   12.3, or `any`), or a `timeout` that is no number: a problem, then ignored (60 s kept).
 - Paths are relative to the ini's folder.

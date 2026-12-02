@@ -47,11 +47,18 @@ listed under the field are `.aac .aif .aiff .flac .m4a .mid .midi .mp3 .ogg .opu
 ## SQC-MERGE-04 (P1) Trash inputs after build, restore from WORKSPACE
 
 Steps: tick `Move merged source files to the workspace trash after a successful build`, build the
-`run` group; open WORKSPACE.
+`run` group; open WORKSPACE; `.png` > `RESTORE`. Build `run` the same way again; `CLEAR TRASH` >
+`CLEAR FOREVER`.
 
-Expected: the result shows `3 TRASHED`; the 3 frames are in `.trash\merger\`; WORKSPACE counts
-them (`IN TRASH 3`) and its `RESTORE` on `.png` brings them back (`GET /api/status` lists them in
-`trashed`; `POST /api/restore {"folder": "png"}` restores them).
+Expected: the result shows `3 TRASHED`; the 3 frames are in `.trash\items\png\` (their own
+paths); WORKSPACE counts them (`IN TRASH 3`, the `.png` row `PARTLY TRASHED`) and its `RESTORE`
+on `.png` answers `restored 3 file(s) trashed one by one, each to its own place` and they are
+back in `png\`. After the second build `CLEAR TRASH` is enabled, asks `Permanently delete all 3
+trashed file(s)?` and answers `Deleted 3 trashed file(s)`; `.trash\` is gone, `IN TRASH 0`. API:
+`GET /api/status` `trashed {"png": 3}`, `totalTrashed 3`; `POST /api/restore {"folder": "png"}`;
+`POST /api/clear-trash {}` -> `cleared 3`. A workspace with frames in the flat `.trash\merger\` of
+earlier versions counts them under `png` too and `RESTORE` answers `restored 3 loose trashed
+file(s) of that type`.
 
 ## SQC-MERGE-05 (P1) A group that fails
 
@@ -85,7 +92,7 @@ Expected: `GET /api/media-merger/state` has no `encoder`; the action bar reads `
 | SQC-MERGE-01 | PASS API; NOT RUN UI | version: 1.36.0+search+apk (unreleased). Pinned ffmpeg 6.1.1 via real-tools.ini; groups as written; `walk-test_walk.mp4`, `mergedCount 6`, `totalDuration 3.5`, ffprobe `video:h264, audio:aac`, 3.500000 s | agent | 2026-11-23 |
 | SQC-MERGE-02 | PASS log; NOT RUN ffmpeg 7.x | the log lines as written; no encoder error; no system ffmpeg 7.x here | agent | 2026-11-23 |
 | SQC-MERGE-03 | PASS API (audio fade not heard) | `walk-audio_walk.mp4`, `h264` + `aac`, 4.500000 s; the fade-out needs ears | agent | 2026-11-23 |
-| SQC-MERGE-04 | FAIL | `trashedCount 3`, the frames in `.trash\merger\`; but `/api/status` shows `trashed {}` (only `groups` and `items` are counted) and `RESTORE` on png answers `Nothing of png in the trash`: WORKSPACE neither shows nor restores them; `IN TRASH 0` also leaves `CLEAR TRASH` disabled, although clearing would delete them | agent | 2026-11-23 |
+| SQC-MERGE-04 | PASS API; NOT RUN UI | version: 1.41.0. Pinned ffmpeg via real-tools.ini; `trashedCount 3`, the frames in `.trash\items\png\`; status `trashed {"png": 3}`, `totalTrashed 3`; restore `restored 3 file(s) trashed one by one, each to its own place`, all 10 png back; second build, clear `cleared 3`, `Deleted 3 trashed file(s)`, `.trash` empty. The flat `.trash\merger\` left by the old build: counted `png 3`, restore `restored 3 loose trashed file(s) of that type` | agent | 2026-12-02 |
 | SQC-MERGE-05 | PASS API; NOT RUN UI | `partial: true`, `walk.mp4` built, `run` failed with `Error opening input file ...\02_run.png. ... Invalid data found when processing input` (the tail begins inside ffmpeg's build banner) | agent | 2026-11-23 |
 | SQC-MERGE-06 | PASS API | `many_f.mp4`, `mergedCount 300`, `totalDuration 45.05` | agent | 2026-11-23 |
 | SQC-MERGE-07 | NOT RUN | would need the pinned ffmpeg removed and none on PATH | | |

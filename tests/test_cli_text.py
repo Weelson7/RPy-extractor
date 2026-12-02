@@ -106,11 +106,13 @@ class TextTests(unittest.TestCase):
             self.assertIn(item["slot"], text)
         out = self.root / "patched"
         env, text = self.both(
-            ["repack", str(ws), "--out", str(out)],
+            ["repack", str(ws), "--out", str(out), "--option", "renpy.pin=1234"],
             fresh=lambda: __import__("shutil").rmtree(out),
         )
         self.assertTrue(env["data"]["verified"])
         self.assertIn("verified", text)
+        self.assertEqual(env["data"]["options"], {"renpy": {"pin": "1234"}})  # not a secret
+        self.assertIn("option renpy.pin: a key the plugin does not declare, not used", text)
         env, _ = self.both(["repack", str(ws)])  # neither --out nor --plan
         self.assertEqual(env["error"]["code"], "invalid_request")
 
@@ -158,6 +160,13 @@ class TextTests(unittest.TestCase):
         self.assertEqual(env["data"]["installed"], ["cd"])
         self.assertEqual(env["data"]["failed"], {"ab": "ab broke (why)"})
         self.assertIn("ab broke", text)
+        with (
+            mock.patch.object(preflight, "check", lambda rt, note: items),
+            mock.patch.object(preflight, "install", install),
+        ):
+            env, text = self.both(["install", "ab"])  # nothing asked for went in: a failure
+        self.assertEqual(env["error"]["code"], "failed")
+        self.assertIn("nothing was installed (ab: ab broke (why))", text)
 
     def test_replay_of_a_broken_record_and_diag(self) -> None:
         record = self.root / "run.json"

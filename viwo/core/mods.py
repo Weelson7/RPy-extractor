@@ -19,7 +19,7 @@ from viwo.contracts.errors import ViwoError
 from . import patchsets
 from .pipeline.collect import sha256
 from .pipeline.guard import outside_games
-from .roundtrip import MARKER, prepare_copy
+from .roundtrip import MARKER
 
 MANIFEST = "viwo-mod.json"
 SKIP = {MARKER, ws.METADATA_DIR}
@@ -178,55 +178,10 @@ def conflicts(mods: list[Path]) -> list[str]:
     return found
 
 
-def _adapt(copy: Path, path: str, patches: list[dict]) -> None:
-    """Each AOB patch is already there, or written and read back; anything else stops the
-    apply with the patch's own reason (a half-adapted file is never left unsaid)."""
-    for patch in patches:
-        found = patchsets.locate(copy, patch)
-        if found["status"] == "already":
-            continue
-        if found["status"] != "ready" or not patchsets.write(copy, patch, found):
-            why = found["reason"] or "the written bytes did not read back"
-            raise ViwoError("failed", f"{path}: a patch of the mod did not apply ({why})")
-
-
-def _apply_one(mod: Path, copy: Path) -> dict:
-    report = check(copy, mod)
-    if not report["fits"]:
-        bad = [r["path"] for r in report["files"] if r["state"] == "differs"]
-        raise ViwoError(
-            "failed", f"{report['name']} was made for another version: " + ", ".join(bad[:5])
-        )
-    patched = _patched_files(mod, read_manifest(mod))
-    with zipfile.ZipFile(mod) as archive:
-        for row in report["files"]:
-            target = ws.member_path(copy, row["path"])
-            if target is None:
-                raise ViwoError("refused", f"unsafe path in the mod: {row['path']}")
-            if row["state"] == "adapts":  # another version: the AOB patches, not the file
-                _adapt(copy, row["path"], patched[row["path"]])
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(archive.read(f"files/{row['path']}"))
-    return report
-
-
 def apply(rt, game: Path, mods: list[Path], copy: Path, sink=None) -> dict:
     """Mods in load order into one patched copy (made from the game first when `copy` is not
-    one); conflicts between them are refused before anything is written."""
-    mods = order(list(mods))
-    if clash := conflicts(mods):
-        raise ViwoError(
-            "refused",
-            "mods conflict: " + "; ".join(clash[:5]),
-            hint="declare `after` in the mod that should win",
-        )
-    left = prepare_copy(rt, game, copy, sink, "mod", reuse=True)
-    reports = [_apply_one(mod, copy) for mod in mods]
-    return {
-        "copy": str(copy),
-        "order": [r["name"] for r in reports],
-        "mods": reports,
-        "applied": sum(len(r["files"]) for r in reports),
-        "notCopied": left,  # files the OS refused to copy (also a warn event)
-    }
+    one). Conflicts between them, and a mod that does not fit this version, are refused before
+    anything is written; a later mod is laid over an earlier one's bytes (core/mods_apply.py)."""
+    from .mods_apply import apply_all
+
+    return apply_all(rt, game, mods, copy, sink)

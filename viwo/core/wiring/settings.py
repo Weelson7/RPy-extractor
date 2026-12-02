@@ -11,11 +11,18 @@ from pathlib import Path
 
 from viwo.contracts.errors import ViwoError
 
-from .ini import FORM_KEYS, SECRET_WORDS, load_ini
+from .ini import FORM_KEYS, load_ini, secret_option
 
 KEY_LINE = re.compile(r"^(\s*)([^;#=\s\[][^=]*?)\s*=\s*(.*?)(\s*[;#].*)?$")
 SAFE_KEY = re.compile(r"^[a-z0-9_.-]+$")
 Values = dict[str, "str | None"]  # None removes the key
+
+
+def _shown(tool) -> str:
+    """A `[tools]` value as the form shows it: the path, or the command line as it is written."""
+    if isinstance(tool, str):
+        return tool
+    return " ".join(f'"{word}"' if " " in word else word for word in tool)
 
 
 def read_settings(ini_path: Path, plugin_ids, dep_ids) -> dict:
@@ -32,7 +39,7 @@ def read_settings(ini_path: Path, plugin_ids, dep_ids) -> dict:
             "av_exclusions": cfg.av_exclusions,
         },
         "plugins": {pid: cfg.plugins.get(pid, True) for pid in plugin_ids},
-        "tools": {dep: cfg.tools.get(dep, "") for dep in dep_ids},
+        "tools": {dep: _shown(cfg.tools.get(dep, "")) for dep in dep_ids},
         "options": {owner: dict(opts) for owner, opts in cfg.options.items()},
         "slots": {sid: list(pair) for sid, pair in cfg.slots.items()},
         "problems": list(cfg.problems),
@@ -48,7 +55,7 @@ def _render(value) -> str:
 
 
 def _flatten(changes: dict) -> tuple[dict[str, Values], list[str]]:
-    """Form changes -> {section: {key: value | None}}; secret-looking option keys are refused."""
+    """Form changes -> {section: {key: value | None}}; secret options are refused (doc 9.4)."""
     out: dict[str, Values] = {}
     problems: list[str] = []
     for key, value in (changes.get("startup") or {}).items():
@@ -60,7 +67,7 @@ def _flatten(changes: dict) -> tuple[dict[str, Values], list[str]]:
         out.setdefault("tools", {})[str(dep).lower()] = _render(path) or None
     for owner, opts in (changes.get("options") or {}).items():
         for key, value in (opts or {}).items():
-            if any(word in str(key).lower() for word in SECRET_WORDS):
+            if secret_option(str(owner), str(key)):
                 problems.append(f"[options.{owner}] {key}: secrets are not allowed in the ini")
                 continue
             out.setdefault(f"options.{owner}", {})[str(key)] = _render(value) or None

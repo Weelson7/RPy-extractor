@@ -107,8 +107,12 @@ class RoundTripTests(unittest.TestCase):
         (ws / "txt" / "a.txt").write_bytes(b"b")
         app = app_module.App(self.rt)
         app.set_workspace(ws)
-        plan = POST["/api/repack"](app, {"plan": True})
+        plan = POST["/api/repack"](app, {"plan": True, "pluginOptions": {"nosuch": {"pin": "1"}}})
         self.assertEqual([p["slot"] for p in plan["plan"]], ["pack.zip"])
+        self.assertEqual(plan["options"], {"nosuch": {"pin": "<secret>"}})  # unknown owner: all
+        self.assertIn("option nosuch.pin: no such plugin loaded, not used", plan["warnings"])
+        bad = POST["/api/repack"](app, {"plan": True, "pluginOptions": {"nosuch": "pin=1"}})
+        self.assertEqual(bad["code"], "invalid_request")
         self.assertEqual(POST["/api/repack"](app, {})["code"], "invalid_request")
         built = POST["/api/repack"](app, {"out": str(self.root / "web-patched")})
         self.assertTrue(built["verified"] and built["jobId"], built)

@@ -10,6 +10,8 @@ import json
 import re
 from pathlib import Path
 
+from .records import secret_keys
+
 _DROPPED = {  # differ on every run of the same action, or are free text with timings in it
     *("success", "jobId", "step", "when", "started", "finished", "created", "events", "pid"),
     *("reportPath", "runRecord", "logs", "made", "context", "viwo"),
@@ -141,15 +143,12 @@ def _chain(params: dict, earlier: list[dict | None]) -> dict:
 
 
 def _secrets_out(rt, params: dict, inputs: list[dict]) -> dict:
-    """Secret plugin options (doc 3: as run records mask them) become secret inputs; every
-    option of an owner this runtime does not know (off, misspelled) is taken as secret."""
+    """Secret plugin options (as run records mask them: `records.secret_keys`) become secret
+    inputs; every option of an owner this runtime does not know (off, misspelled) is too."""
     given = params.get("pluginOptions")
-    plugins = {pid.lower(): plugin for pid, plugin in rt.plugins.items()}
     for owner, options in given.items() if isinstance(given, dict) else ():
-        plugin = plugins.get(str(owner).lower())
         names = set(options) if isinstance(options, dict) else set()
-        secret = {o.key for o in plugin.manifest.options if o.kind == "secret"} if plugin else names
-        for key in sorted(secret & names):
+        for key in sorted(secret_keys(rt, str(owner).lower(), names)):
             name = f"secret_{len(inputs) + 1}"
             label = f"{owner}.{key} (secret: given at each run, never saved)"
             inputs.append({"name": name, "label": label, "secret": True})

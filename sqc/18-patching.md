@@ -115,6 +115,6 @@ mismatch message, `code: failed`. 4: the labels follow the action (`MOD ZIP`, `M
 | SQC-PAT-02 | PASS | 1.36.0+search+apk (unreleased) | `nop` over a 10-byte `mov`: the plan's new disassembly shows only `nop`, not the bytes left behind | agent | 2026-11-23 |
 | SQC-PAT-03 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-PAT-04 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
-| SQC-PAT-05 | PASS | 1.36.0+search+apk (unreleased) | Seen beyond the steps: two mods writing the same bytes with `--after` (zz2 after cd, both at `0x7bf39`) fail with `zz2 was made for another version: chocolate-doom.exe` after the copy was made and cd written into it: a half-applied copy is left | agent | 2026-11-23 |
+| SQC-PAT-05 | PASS | 1.41.0 | steps as on 2026-11-23. The case seen beyond the steps (two mods writing the same bytes, the later declaring `--after`) now applies: the later one's bytes win, the earlier one's other changes stay, state `over`; a mod made for another version is refused before the copy is made (`nothing was written`). Unit-tested (`tests/test_mods.py`), not re-run on Chocolate Doom | agent | 2026-12-02 |
 | SQC-PAT-06 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-PAT-07 | PASS (steps 1-3) / NOT RUN (step 4) | 1.36.0+search+apk (unreleased) | steps 1-3 in headless Edge; step 4 needs eyes (labels only) | agent | 2026-11-23 |

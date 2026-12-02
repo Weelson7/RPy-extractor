@@ -19,7 +19,7 @@ each rule.
 | Collect dedupe compares size and content hash | `core/pipeline/collect.py` | F6 |
 | Counts say what they count; no completeness gate without a real inventory | `contracts/pipeline.py` (doc 0.4) | F9, F11 |
 | Engine knowledge lives in plugins, OS code in the OS layer | doc 2, doc 1 | F12, F13 |
-| Three explicit trash areas; v1 trees migrated on first open | `core/curation/trash.py` | F18 |
+| Explicit trash areas; any other file under `.trash/` (earlier layouts) counted under its type, restorable and deletable | `core/curation/trash.py` | F18 |
 | `/preview/` serves from the active workspace | `api/server.py` | F20 |
 | Tools come from pinned, checksummed downloads, never unpinned installs at boot | `core/thirdparty.py` (doc 10) | F19 |
 | Pickled data (Ren'Py RPA indexes, `.rpyc`) is never unpickled freely in the ViWo process: the RPA reader allows only `_codecs.encode` and `bytes`; `.rpyc` is decompiled by unrpyc in its own process | `plugins/renpy/rpa.py`, `plugins/renpy/decompile.py` | D11 |

@@ -5,8 +5,10 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from viwo.contracts import ViwoError
+from viwo.core.wiring import registry
 from viwo.core.wiring.distros import MARKER, NAME, OSES, check, generate, profiles, render
 from viwo.core.wiring.ini import load_ini
 from viwo.os import select_os
@@ -128,6 +130,48 @@ class CheckTests(unittest.TestCase):
             (root / "b.ini").write_text("[startup]\nbase = a.ini\n")
             with self.assertRaises(ViwoError):
                 load_ini(root / "a.ini")
+
+
+SECRETS = """[options.android]
+keystore = C:/keys/my.jks
+key_alias = me
+keystore_password = hunter2
+[options.unreal]
+find_key = off
+my_token = t0k
+[options.nosuch]
+api_key = k3y
+mode = fast
+"""
+
+
+class SecretRuleTests(unittest.TestCase):
+    """Doc 9.4: an option is secret because its plugin declares it so; a key no built-in
+    declares is secret when its name holds key, secret, password or token (SQC-RT-16)."""
+
+    def load(self, text: str):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "startup.ini"
+            path.write_text(text)
+            return load_ini(path)
+
+    def test_declared_kinds_decide_and_names_only_for_undeclared_keys(self) -> None:
+        config = self.load(SECRETS)
+        self.assertEqual(
+            config.options["android"], {"keystore": "C:/keys/my.jks", "key_alias": "me"}
+        )
+        self.assertEqual(config.options["unreal"], {"find_key": "off"})  # declared bool
+        self.assertEqual(config.options["nosuch"], {"mode": "fast"})
+        refused = {p.split(":")[0] for p in config.problems if "secrets are not allowed" in p}
+        wanted = {"[options.android] keystore_password", "[options.unreal] my_token"}
+        self.assertEqual(refused, wanted | {"[options.nosuch] api_key"})
+        self.assertNotIn("hunter2", str(config.options))
+
+    def test_a_declared_secret_is_refused_whatever_its_name(self) -> None:
+        with mock.patch.object(registry, "declared_options", lambda pid: {"pin": "secret"}):
+            config = self.load("[options.android]\npin = 1234\n")
+        self.assertEqual(config.options.get("android", {}), {})
+        self.assertIn("[options.android] pin: secrets are not allowed in the ini", config.problems)
 
 
 if __name__ == "__main__":

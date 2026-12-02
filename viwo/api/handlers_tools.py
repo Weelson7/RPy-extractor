@@ -81,14 +81,18 @@ def sanitize_handler(op: str) -> Callable[[App, dict], dict]:
 
 def repack_workspace(app: App, d: dict) -> dict:
     """Round trip of the active workspace: plan (plan=true) or build a patched copy (job).
-    `mode`: "mod" (default) or "overwrite" (doc 18.3)."""
-    folder, mode = app.workspace, str(d.get("mode") or "mod")
+    `mode`: "mod" (default) or "overwrite"; `pluginOptions` as extract takes them (doc 18.3)."""
+    folder, mode, given = app.workspace, str(d.get("mode") or "mod"), d.get("pluginOptions") or {}
     if mode not in MODES:
         return failure(ViwoError("invalid_request", f"mode must be one of {', '.join(MODES)}"))
+    if not isinstance(given, dict) or not all(isinstance(v, dict) for v in given.values()):
+        why = "pluginOptions: {plugin id: {key: value}}"
+        return failure(ViwoError("invalid_request", why))
+    how = {"mode": mode, "options": given}
     if d.get("plan"):
 
         def plan() -> dict:
-            return {"success": True, **repack(app.rt, folder, None, apply=False, mode=mode)}
+            return {"success": True, **repack(app.rt, folder, None, apply=False, **how)}
 
         return app.answer(plan, folder)  # only reads: no lock, as `viwo repack --plan`
     out = path_param(d, "out")  # absolute only (doc 4.1 rule 6): never the server's own folder
@@ -98,7 +102,7 @@ def repack_workspace(app: App, d: dict) -> dict:
         )
 
     def run(sink, cancel) -> dict:
-        return {"success": True, **repack(app.rt, folder, out, sink, cancel, mode=mode)}
+        return {"success": True, **repack(app.rt, folder, out, sink, cancel, **how)}
 
     return app.locked_job("repack", folder, run, writes=False)
 

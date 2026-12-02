@@ -53,6 +53,51 @@ def record(workspace: Path, plan_id: str, journal: list) -> None:
     provenance.rewrite(workspace, {before: now for now, before in moves})
 
 
+def _journals(workspace: Path) -> list[tuple[Path, list]]:
+    """Every journal of the workspace with its entries (an unreadable one is left out)."""
+    folder, out = workspace / JOURNAL, []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+        try:
+            entries = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        out += [(path, entries)] if isinstance(entries, list) else []
+    return out
+
+
+def _trash_move(entry) -> str | None:
+    """The trash path of a journaled move into the workspace trash, else None."""
+    moved = isinstance(entry, list) and len(entry) == 2 and isinstance(entry[0], str)
+    return entry[0] if moved and entry[0].startswith(f"{ws.TRASH_DIR}/") else None
+
+
+def in_trash(workspace: Path) -> dict[str, str]:
+    """The files a cleanup moved into the trash and its UNDO still brings back: their trash
+    path (workspace-relative, posix) -> the plan id."""
+    return {
+        now: path.stem
+        for path, entries in _journals(workspace)
+        for now in map(_trash_move, entries)
+        if now
+    }
+
+
+def release(workspace: Path, gone: set[str]) -> int:
+    """Drop the journaled moves of trashed files that left the trash another way (RESTORE,
+    DELETE or CLEAR TRASH in WORKSPACE): an undo has nothing left to bring back for them, and
+    still names whatever else it cannot restore. Returns how many moves were dropped."""
+    dropped = 0
+    for path, entries in _journals(workspace) if gone else ():
+        left = [e for e in entries if _trash_move(e) not in gone]
+        if len(left) != len(entries):
+            dropped += len(entries) - len(left)
+            if left:
+                write_atomic(path, json.dumps(left))
+            else:
+                path.unlink()
+    return dropped
+
+
 def _undo_one(workspace: Path, entry, back: dict, gone: set) -> bool:
     """One journal entry undone (True), or left as it is (False)."""
     if isinstance(entry, dict):  # a file the sanitizer made: removed while it is unchanged

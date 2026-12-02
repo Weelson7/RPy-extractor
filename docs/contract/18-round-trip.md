@@ -42,9 +42,15 @@ game folder --extract--> workspace --user edits files--> edit set
 | VERIFY | re-extract each packed container through its `unarchive.*` slot: edited members carry the edited hash (for a decoded file: the encoded bytes), untouched members their original hash, a removed member is absent. A packer with its own `verify` (Unity, RPG Maker MV: no unarchive route back) checks the edited members only and the report says "untouched members were not re-verified". An override packer (`override = True`: Unreal `_P.pak`, Cyberpunk `pack.archive`) writes a separate file holding the edits only; it is verified on the edits, the untouched members stay in the container it loads over |
 | REPORT | `<copy>/.viwo-patched/report.json`: plan, edits, backends, verification, warnings; a changed game folder is a warning |
 
-CLI `viwo repack WORKSPACE --plan | --out DIR [--mode mod|overwrite]`; API `POST /api/repack`
-(`plan: true` answers the plan, otherwise a job; `mode`, default `mod`). The game is the one
-recorded in the workspace's run records. The report's `plan` lists per item `container`,
+CLI `viwo repack WORKSPACE --plan | --out DIR [--mode mod|overwrite] [--option plugin.key=value
+...]`; API `POST /api/repack` (`plan: true` answers the plan, otherwise a job; `mode`, default
+`mod`; `pluginOptions` `{plugin id: {key: value}}`, as extract takes them). Plugin options reach
+every plugin's pack-time work as they reach extraction (doc 2.1): each packer, its verify
+re-extraction and each encoder sees its own plugin's `[options.<id>]` with this run's values over
+them (the keystore that signs an APK, its passwords, an archive key). A secret travels in memory
+only: the report's `options` holds each value with secrets as `<secret>` (the run-record rule);
+an option of a plugin not loaded, or a key its plugin does not declare, is a warning. The game is
+the one recorded in the workspace's run records. The report's `plan` lists per item `container`,
 `slot`, `members`, `drops` (members removed), `mode`, `why` and `ways` (`file`, `member`,
 `encoder`, `backend`, `replaces`); `skipped` names every edited file that cannot go back, with
 its reason.
@@ -129,7 +135,7 @@ after writing):
 | `pack.drs` | `drs-writer` | Genie DRS rebuilt, tables and entries in place |
 | `pack.love` | `love-pack` | LÖVE's zip rebuilt with the edited and added members, every other member as stored; a fused game keeps the executable's bytes and gets the zip after them (offsets from the file's start, which PhysFS reads like the fused form) |
 | `pack.clib` | `clib-writer` | AGS library rebuilt in its own version: the table of contents byte for byte but for each asset's offset and size (re-encrypted in version 21), the assets after it in the table's order; one behind the executable stays there with its tail signature; an edited asset of another part (`game.001`) moves into this one. An unchanged library comes back byte for byte |
-| `pack.arci` | `arci-writer` | Defold's `game.arcd` rewritten in its order (each start aligned to 4) and `game.arci`'s entries and MD5 with it; every content hash and `game.dmanifest` kept (the engine finds a resource by the manifest's hash and reads its size from the index); an edited resource LZ4-compressed when its original was and it saves 5 % (without the `lz4` package stored, said), then re-encrypted (XTEA-CTR) when its original was and a key verified; an edit to an encrypted resource with no verified key is refused by name; one content several resources share takes the edit for all of them, said. An unchanged bundle comes back byte for byte |
+| `pack.arci` | `arci-writer` | Defold's `game.arcd` rewritten in its order (each start aligned to 4) and `game.arci`'s entries and MD5 with it; every content hash and `game.dmanifest` kept (the engine finds a resource by the manifest's hash and reads its size from the index); an edited resource LZ4-compressed when its original was and it saves 5 % (without the `lz4` package stored, said), then re-encrypted (XTEA-CTR) with the verified key when its original was; an encrypted LZ4 resource stays LZ4 whatever it saves (its block is what a key is verified by: the patched bundle stays readable with the same key; the engine inflates a compressed entry whatever its ratio); an edit to an encrypted resource with no verified key is refused by name with the reason, never written plain; one content several resources share takes the edit for all of them, said. An unchanged bundle comes back byte for byte |
 | `pack.gamemaker` | `gm-writer` | a GameMaker `FORM` data file written back in place: each edited member (a `chunks/<NAME>.bin`, a `textures/NNNN.png`, an `audio/NNNN.*`) overwrites its byte range when the size is unchanged, so every absolute offset in the file stays valid; a size change, and an edit to the read-only `strings.json`, are refused by name (full re-chunking, which would move every pointer target, is not done). Read back by re-extraction |
 | `pack.tpac` | `tpac-writer` | TaleWorlds TPAC rewritten in place, every other byte kept (the engine loads nothing over a package): an edited `<item>.<n>.bin` replaces segment n; an edited `<item>.dds` the texture's largest segment, at the width, height, mip count and format extraction wrote (the item's metadata holds them and is not rewritten; another is refused by name), and every segment of that texture holding the tail of its old chain (Bannerlord's copy from mip 1) gets the new tail, a segment that is not is left and said. LZ4 segments are compressed again as the game's are (LZ4 HC level 12: unchanged data gives the same bytes; without the `lz4` package stored raw, said). New data goes where the old was when it fits and no other entry reads those bytes, else at the end; the entry's offset, sizes, format and xxHash64 are updated. Each item's checksum is kept as it is: what it hashes is not known, and packages whose checksums are all 0 load, so the game is not known to check it. Read back after writing, then verified by re-extraction |
 | `pack.wad` | `wad-writer` | IWAD/PWAD rebuilt, lumps and markers in order; what the unpacker converted is converted back: a PNG to a Doom picture (grAb offsets kept; a PNG an editor saved without grAb keeps the lump's own) or a flat through the game's palette (the game root's, where extraction found it), a WAV to DMX sound; read back by decoding each new lump as extraction does and comparing it with the edit after the palette mapping |
@@ -210,7 +216,13 @@ viwo-mod.json { schema: 1, name, game, made, viwo, requires[], after[], patches[
   `differs`; the mod fits when no file differs.
 - `viwo mod apply GAME MOD.zip... --copy COPY`: several mods, ordered with requirements first;
   cycles, missing requirements, duplicate names and two mods writing one file differently (unless
-  the later declares `after`) are refused; `adapts` files get the AOB patches, read back.
+  the later declares `after`) are refused; `adapts` files get the AOB patches, read back. The
+  whole list is checked against the folder the run starts from (the game, or an existing patched
+  copy) before anything is written: a mod made for another version stops the run there (`nothing
+  was written`), so no half-applied copy is left. A later mod writing a file an earlier mod of
+  the same run already changed is laid over it (state `over`): its AOB patches at the offsets
+  found in the starting folder, so the bytes both write end as the later one's and the earlier
+  one's other changes stay; with no patches for that file it replaces the file.
 - API: job kind `mod` through `POST /api/jobs` (`{action, gamePath, mod | mods, copy, name}`).
 
 The in-game half of a mod framework (loader, hook API, overlay, crash handler) is what the pinned

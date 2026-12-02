@@ -11,7 +11,7 @@ Every term has one meaning. Code, UI and docs use these words.
 | phase / slice / step | **stage** (pipeline); **step** only in UI paths |
 | detect | **detect** (engine detection); listing extensions is **scan** |
 | keep | **retain groups** (trash every unselected group); **mark kept** (sorting, recorded for undo) |
-| trash | **group trash**, **item trash**, **merger trash** (`.trash/groups/`, `.trash/items/`, `.trash/merger/`) |
+| trash | one workspace trash: **group trash** (`.trash/groups/`) and **item trash** (`.trash/items/`, single files from sorting, cleanup and the merger) |
 | assets dir | **workspace** |
 | manifest | **plugin manifest** (`PluginManifest`); reports in `.extraction_metadata/` are **reports** |
 | v1 | the removed RPy Extractor application only; the contract version is written "contract 1.1" |

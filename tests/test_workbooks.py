@@ -97,6 +97,13 @@ class WorkbookTests(unittest.TestCase):
             self.assertIn(bad.name, problems[0])
             bad.unlink()
 
+    def test_a_file_saved_with_a_byte_order_mark_is_read(self) -> None:
+        path = self.mine / "bom.json"  # PowerShell 5.1's `Set-Content -Encoding utf8` writes one
+        path.write_text(json.dumps({**GOOD, "id": "bom"}), encoding="utf-8-sig")
+        books, problems = load(self.rt)
+        self.assertEqual(problems, [])
+        self.assertIn("bom", {b["id"] for b in books})
+
     def test_yours_replaces_the_shipped_one_and_versions_are_said(self) -> None:
         shipped = load(self.rt)[0][0]
         self._write("a.json", {**GOOD, "id": shipped["id"], "title": "My way"})

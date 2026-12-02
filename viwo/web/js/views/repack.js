@@ -4,8 +4,9 @@ import { h, fill, btn, panel, badge, kv, viewHead, assure, toast, toastErr, busy
 import { jobProgress, withSkeleton } from "../progress.js";
 import { currentGame } from "../game.js";
 import { planCard, issueList, howTo, noExtraction, noEdits, resultBody, failure, SHORT } from "./repack-plan.js";
+import { chosen, planPlugins, planOptions } from "./plugin-options.js";
 
-const S = { plan: null, err: null, running: false, ws: null, files: null };
+const S = { plan: null, err: null, running: false, ws: null, files: null, plugins: [], options: {} }; // options: this page only
 const el = {};
 const mode = () => pref("assetsMode") || "mod"; // the choice made in ASSETS holds here too
 
@@ -19,6 +20,7 @@ function mount(root) {
   el.progPanel = panel(`${code("repack")}.C`, "BUILD", null, el.prog.el);
   el.progPanel.hidden = true;
   el.result = h("div", {});
+  el.opts = h("details", { class: "optgroup", open: true, hidden: true });
   el.sum = h("div", { class: "ab-sum mono" });
   el.why = h("span", { class: "ab-why" });
   el.build = btn("BUILD PATCHED COPY", build, "primary lg");
@@ -30,12 +32,16 @@ function mount(root) {
       ["VERIFIED", "every patched container is unpacked again and compared"]]),
     h("div", { class: "grid2" },
       h("div", { class: "col" }, panel(`${code("repack")}.A`, "EDIT SET + STRATEGY", el.planBtn, el.stats, el.plan)),
-      h("div", { class: "col" }, targetPanel(), el.progPanel, el.result)),
+      h("div", { class: "col" }, targetPanel(), el.opts, el.progPanel, el.result)),
     h("div", { class: "actionbar" }, el.sum, el.why, el.cancel, el.build));
   bus.addEventListener("wspath", (e) => switchTo(e.detail.path || ""));
   bus.addEventListener("game", () => { if (!pref(`repackOut:${S.ws}`)) { el.target.value = suggested(S.ws); bar(); } });
   switchTo(bus.ws?.path || "");
+  api.plugins().then((list) => { S.plugins = list; render(); }).catch(() => {}); // no list: no option fields, the build still runs
 }
+
+/** The options of the plugins that pack or encode the plan (the keystore that signs an APK…). */
+const pluginOptions = () => chosen(planPlugins(S.plugins, S.plan), S.options);
 
 function targetPanel() {
   const browse = browseBtn(el.target, (path) => { pref(`repackOut:${S.ws}`, path); bar(); });
@@ -70,7 +76,7 @@ async function show() {
 
 async function plan() {
   try {
-    S.plan = await withSkeleton(el.plan, "HASHING WORKSPACE AGAINST THE EXTRACTION RECORD…", () => api.repack({ plan: true, mode: mode() }), 5);
+    S.plan = await withSkeleton(el.plan, "HASHING WORKSPACE AGAINST THE EXTRACTION RECORD…", () => api.repack({ plan: true, mode: mode(), pluginOptions: pluginOptions() }), 5);
     S.err = null;
   } catch (err) {
     S.plan = null;
@@ -94,6 +100,7 @@ function render() {
       h("h4", { class: "sub-h" }, `// STRATEGY · ${fmtNum(members)} MEMBER(S) IN ${fmtNum(p.plan.length)} TARGET(S)`),
       p.plan.length ? h("div", { class: "pcards" }, p.plan.map(planCard)) : h("p", { class: "warn-text" }, "None of the edits can be written back yet (see below).")],
     issueList("SKIPPED", p.skipped), issueList("WARNINGS", p.warnings));
+  planOptions(el.opts, S.plugins, S.plan, S.options, "rk");
   bar();
 }
 
@@ -130,7 +137,7 @@ async function build() {
   el.prog.log.append(logLine(`// PATCHED COPY :: ${S.plan.game} → ${out}`));
   el.progPanel.scrollIntoView({ block: "nearest" });
   try {
-    const res = await api.repack({ out, mode: mode() });
+    const res = await api.repack({ out, mode: mode(), pluginOptions: pluginOptions() });
     S.plan = res;
     render();
     if (!res.results) {

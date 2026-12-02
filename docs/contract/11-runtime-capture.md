@@ -97,7 +97,8 @@ launched game and warns when the network is reachable. DataTool and BepInEx decl
 
 Shipped: CPU profiling (`profile.sample`, `viwo profile --pid|--name --seconds --workspace`,
 `/api/runtime/profile`, RUNTIME). The OS layer samples every thread's instruction pointer
-(`sample_threads`: Windows SuspendThread + GetThreadContext about every millisecond, no
+(`sample_threads`: Windows SuspendThread + GetThreadContext about every millisecond, the
+process's thread list taken again every quarter second, no
 administrator rights; Linux `perf record`, which needs perf_event_paranoid <= 1); each sample is
 placed in its module and named after the nearest export below it. `.runtime/profile/<pid>-<time>/`
 holds `hotspots.json` and `hotspots.txt`: hot spots, modules and threads as shares of the samples.

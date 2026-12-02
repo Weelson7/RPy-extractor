@@ -50,6 +50,42 @@ class IniTests(unittest.TestCase):
         self.assertEqual(cfg.options, {"godot": {"level": "2"}})  # secret refused
         self.assertEqual(len(cfg.problems), 2)
 
+    def test_a_tool_is_a_path_or_a_command_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "my tools").mkdir()
+            spaced = root / "my tools" / "7z.exe"
+            spaced.write_bytes(b"")
+            java = root / "java.exe"
+            java.write_bytes(b"")
+            lines = [
+                "[tools]",
+                f"sevenzip = {spaced}",  # an existing path with a space: one path
+                f'unluac = "{java}" -jar "C:/my tools/unluac.jar"',
+                "unrpyc = rel/python -I script.py",
+                "ffmpeg = auto",
+            ]
+            cfg = load_ini(write_ini(root, "\n".join(lines) + "\n"))
+            self.assertEqual(cfg.tools["sevenzip"], str(spaced.resolve()))
+            self.assertEqual(
+                cfg.tools["unluac"], (str(java.resolve()), "-jar", "C:/my tools/unluac.jar")
+            )
+            first, *rest = cfg.tools["unrpyc"]  # the program is relative to the ini
+            self.assertEqual(Path(first), (root / "rel" / "python").resolve())
+            self.assertEqual(rest, ["-I", "script.py"])
+            self.assertNotIn("ffmpeg", cfg.tools)
+            layer = select_os()  # the OS layer runs it as an argv prefix
+            layer.tools._overrides = dict(cfg.tools)
+            from viwo.contracts.types import DependencySpec
+
+            found = layer.tools.locate(DependencySpec("unluac", "unluac", executables=("unluac",)))
+            self.assertEqual(found.argv_prefix, cfg.tools["unluac"])
+            from viwo.core.wiring.settings import read_settings
+
+            form = read_settings(root / "test.ini", [], ["unluac", "sevenzip"])
+            shown = f'{java.resolve()} -jar "C:/my tools/unluac.jar"'
+            self.assertEqual(form["tools"]["unluac"], shown)
+
 
 class BinderAndFailoverTests(unittest.TestCase):
     def test_four_availability_cases(self) -> None:

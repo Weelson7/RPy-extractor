@@ -106,13 +106,6 @@ PACKS = {"unarchive.apk": "pack.apk", "unarchive.apks": "pack.apks", "unarchive.
 class AndroidPlugin(EnginePlugin):
     manifest = MANIFEST
 
-    def __init__(self) -> None:
-        self.signing: dict = {}  # [options.android], shared with the APK packer
-
-    def configure(self, options) -> None:
-        self.signing.clear()
-        self.signing.update({k: v for k, v in dict(options).items() if v not in (None, "")})
-
     def detect(self, probe: GameProbe) -> DetectionResult:
         evidence = []
         found = [p for p in probe.with_suffix(*PACKAGES)[:40] if probe.head(p, 4) == LOCAL]
@@ -132,7 +125,7 @@ class AndroidPlugin(EnginePlugin):
         return (*SLOTS, *PACK_SLOTS, *DECODE_SLOTS)
 
     def backends(self):
-        packers = (ApkPacker(self.signing), BundlePacker(), ObbPacker())
+        packers = (ApkPacker(), BundlePacker(), ObbPacker())
         return (ApkZip(), BundleZip(), ObbZip(), *packers, AxmlDecoder(), ArscDecoder())
 
     def pack_slot(self, unarchive_slot: str) -> str:

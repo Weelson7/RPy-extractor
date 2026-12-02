@@ -316,8 +316,9 @@ Expected:
 Steps: extract `C:\sqc\defold\plain` and `C:\sqc\defold\encrypted`.
 
 Expected: `OK game.arci: 2 file(s) via arci-builtin` each; plain: `txt\title.txt` (`Jumper`, LZ4
-inflated), `luac\main.luac`; encrypted: `luac\enc.luac` reads `-- lua source` / `return 1`
-(XTEA-CTR with Defold's built-in key, verified), `txt\plain.txt`; no `not decrypted` warning.
+inflated), `luac\main.luac`; encrypted: `luac\enc.luac` reads `-- lua source`, four `local x = 1`,
+`return 1` (XTEA-CTR with Defold's built-in key, verified), `txt\plain.txt`; no `not decrypted`
+warning.
 
 ## SQC-EXT-26 (P1) GameMaker data.win
 
@@ -416,7 +417,7 @@ Expected: first run: `generic` only, `wav\sound.wav`, no JSON. Second: `Extracte
 | SQC-EXT-22 | PASS | 15 carved, 18 files, DDS -> PNG; 3 audio stubs and the 7z stub named in warnings | agent | 2026-11-23 |
 | SQC-EXT-23 | PASS | 4 files | agent | 2026-11-23 |
 | SQC-EXT-24 | PASS | apk 14 files (godot re-detected 70 %), bundle 18 files (unity 92 %), obb 2, locked `needs_key` | agent | 2026-11-23 |
-| SQC-EXT-25 | PASS | enc.luac decrypted with the built-in key | agent | 2026-11-23 |
+| SQC-EXT-25 | PASS | version 1.41.0 (fixture rebuilt: the script LZ4 saves 5 % on, as Defold's bundler stores it): `OK game.arci: 2 file(s) via arci-builtin` each, enc.luac decrypted with the built-in key, no `not decrypted` | agent | 2026-12-02 |
 | SQC-EXT-26 | PASS | 9 files, three notes | agent | 2026-11-23 |
 | SQC-EXT-27 | PASS | both | agent | 2026-11-23 |
 | SQC-EXT-28 | PASS | 6 files | agent | 2026-11-23 |

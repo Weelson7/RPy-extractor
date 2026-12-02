@@ -18,8 +18,8 @@ from unittest import mock
 
 from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
+from viwo.core import records
 from viwo.core.curation import sorting
-from viwo.core.pipeline import runner
 
 OUTSIDE = (
     r"\\evil\share\x.js", "//evil/share/x.js", "/etc/passwd", "../x", "a/../../x", "..",
@@ -121,16 +121,13 @@ class RecordTests(unittest.TestCase):
         plain = SimpleNamespace(key="mode", kind="string")
         known = SimpleNamespace(manifest=SimpleNamespace(options=(option, plain)))
         given = {
-            "unreal": {"aes_key": "0xSECRET", "mode": "fast"},
+            "unreal": {"aes_key": "0xSECRET", "mode": "fast", "my_token": "0xT", "speed": "2"},
             "ue": {"aes_key": "0xSECRET", "anything": "0xALSO"},  # off, or misspelled
         }
-        run = SimpleNamespace(
-            rt=SimpleNamespace(plugins={"unreal": known}),
-            request=SimpleNamespace(plugin_options=given),
-        )
-        masked = runner._masked_options(run)
-        self.assertEqual(masked["unreal"], {"aes_key": runner.SECRET, "mode": "fast"})
-        self.assertEqual(set(masked["ue"].values()), {runner.SECRET})
+        masked = records.masked_options(SimpleNamespace(plugins={"unreal": known}), given)
+        hidden = {"aes_key": records.SECRET, "my_token": records.SECRET}  # declared, looks like
+        self.assertEqual(masked["unreal"], {**hidden, "mode": "fast", "speed": "2"})
+        self.assertEqual(set(masked["ue"].values()), {records.SECRET})
         self.assertNotIn("0x", str(masked))
 
 

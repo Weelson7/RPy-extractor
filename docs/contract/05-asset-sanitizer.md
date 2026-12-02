@@ -117,6 +117,12 @@ journal  [now, before] a move | {made, sha256} a file the sanitizer wrote
   the ones made. An edited copy, or what could not be restored, stays in the journal and is
   named in `notRestored`, so a later undo can finish. A cancel anywhere in apply leaves the
   batch undoable.
+- The files a cleanup trashed sit in the one workspace trash (doc 4.3) and count there:
+  WORKSPACE's RESTORE, DELETE and CLEAR TRASH act on them too. When one of them leaves the trash
+  that way, the journal drops its move (`sanitizer_journal.release`; an emptied journal is
+  removed) and the answer says how many of the files a cleanup trashed and which plan; undo then
+  does the rest of the plan. A file removed from the trash by hand stays journaled and is named
+  in `notRestored`.
 - Rules reach media tools only through slots (`decode.*`, `media.probe`, `media.encode`), never
   directly.
 
