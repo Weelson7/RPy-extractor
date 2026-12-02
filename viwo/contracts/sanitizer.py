@@ -4,6 +4,9 @@ A `SanitizerRule` looks at one file (`applies_to` is cheap, `inspect` may read);
 looks at the whole set (duplicates, renumbering). Rules declare a `cost` and run in cost order;
 `inspect` never writes. A plugin's rules come from `EnginePlugin.sanitizer_rules()`, ids
 `<plugin id>.<name>`. Findings are plain dicts: {rule, path, message, action, severity, ...}.
+A finding whose justification rests on other files than its own names them in `basis`
+(workspace-relative paths: the copy a duplicate is "the same bytes as", a source the finding was
+judged against); apply holds such a finding back when one of them changed since the scan.
 A rule whose findings write new files (phase 2 `convert`/`replace`, phase 3 `transcode`) writes
 them in `fix` into `ctx.cache`; core commits them into the workspace and journals them.
 """

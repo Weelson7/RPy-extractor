@@ -87,6 +87,14 @@ def _has_content(folder: Path) -> bool:
     return False
 
 
+def foreign(folder: Path) -> bool:
+    """A folder with files of its own that neither ViWo workspace nor ViWo patched copy marks:
+    a game folder, or the user's. An empty or ViWo-only folder is not foreign."""
+    if not folder.is_dir() or ws.has_marker(folder) or (folder / ".viwo-patched").is_dir():
+        return False
+    return any(not ws.is_reserved(p.name) for p in folder.iterdir())
+
+
 def _new_sibling(folder: Path) -> Path:
     index = 2
     while (candidate := folder.with_name(f"{folder.name}-{index}")).exists():

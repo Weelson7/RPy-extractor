@@ -16,6 +16,7 @@ from viwo.contracts.os import FileSystemPolicy
 
 from .. import provenance
 from ..media import IMAGE, TEXT, media_type  # noqa: F401  (the sort filters use the sets)
+from ..pipeline.guard import outside_games
 from .trash import area
 
 TEXT_BYTES = frozenset(range(32, 127)) | {9, 10, 13} | frozenset(range(128, 256))  # UTF-8
@@ -206,6 +207,7 @@ def undo(workspace: Path, history: list[dict]) -> dict:
 def save_remaining(workspace: Path, encoded_paths: list[str], destination: Path) -> dict:
     if not destination.is_dir():
         raise ViwoError("invalid_request", f"Destination folder does not exist: {destination}")
+    outside_games(destination, "destination folder")  # never into a game it knows (doc 3.1)
     moved, skipped, failures = 0, 0, []
     for encoded in encoded_paths:
         try:

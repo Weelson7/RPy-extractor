@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 from viwo.contracts.errors import Envelope, ViwoError
@@ -23,6 +24,7 @@ from viwo.core.wiring.registry import cli_commands
 from .cli_dynamic import attach, capture, runtime
 from .cli_guides import runbook, workbook
 from .cli_isolate import isolate
+from .cli_lock import held
 from .cli_patch import mod, patch
 from .cli_search import search
 
@@ -104,7 +106,9 @@ def _repack(rt, args) -> Envelope:
     if not args.plan and args.out is None:
         raise ViwoError("invalid_request", "give --out <folder> (or --plan)")
     note = event_printer(args)
-    report = repack(rt, args.workspace, args.out, note, apply=not args.plan, mode=args.mode)
+    source = nullcontext() if args.plan else held(args.workspace, writes=False)
+    with source:  # a build reads the workspace while no other process changes it
+        report = repack(rt, args.workspace, args.out, note, apply=not args.plan, mode=args.mode)
     return Envelope.success(report)
 
 
@@ -116,15 +120,17 @@ def _sanitize(rt, args) -> Envelope:
         raise ViwoError("not_found", f"workspace not found: {args.workspace}")
     sink = event_printer(args)
     if args.undo:
-        return Envelope.success(sanitizer.undo(args.workspace, args.undo, sink))
+        with held(args.workspace):  # it moves files back: busy while another run holds it
+            return Envelope.success(sanitizer.undo(args.workspace, args.undo, sink))
     rules = collect_rules(rt)
-    result = sanitizer.plan(args.workspace, sink, rules=rules, recipe=args.recipe)
-    if args.apply:  # a lossy recipe runs only when --recipe names it: then all of it
-        accept = "all" if args.recipe else "all-safe"
+    with held(args.workspace) if args.apply else nullcontext():  # a plan only reads
+        result = sanitizer.plan(args.workspace, sink, rules=rules, recipe=args.recipe)
+        if not args.apply:
+            return Envelope.success(result, result["warnings"])
+        accept = "all" if args.recipe else "all-safe"  # a lossy recipe only when named: all
         done = sanitizer.apply(args.workspace, result["planId"], accept, sink, rules=rules)
-        result["applied"] = done
-        return Envelope.success(result, result["warnings"] + done["failed"])
-    return Envelope.success(result, result["warnings"])
+    result["applied"] = done
+    return Envelope.success(result, result["warnings"] + done["skipped"] + done["failed"])
 
 
 def _survey(rt, args) -> Envelope:

@@ -110,6 +110,23 @@ class RpaSafe(Unarchiver):
         return "ok" if whole else "short"
 
 
+OUTSIDE = (
+    "{n} entr(ies) whose name leads out of the folder: unrpa has no way to leave them out, "
+    "the safe reader does (rpa-safe)"
+)
+
+
+def _outside(archive) -> int:
+    """How many members are named out of the destination. unrpa writes every member where its
+    name says, so such an archive is not handed to it: the outcome fails over to the safe
+    reader, which skips them and says so. An index the safe reader cannot read counts none."""
+    try:
+        with open(archive, "rb") as fh:
+            return sum(ws.writable(name) is None for name in read_index(fh))
+    except BAD:
+        return 0
+
+
 class Unrpa(Unarchiver):
     backend_id, owner, license, isolation = "unrpa", "renpy", "GPL-3.0", "subprocess"
 
@@ -118,6 +135,8 @@ class Unrpa(Unarchiver):
     def extract(self, archive, dest, ctx) -> Outcome:
         if (tool := ctx.os.tools.locate(UNRPA)) is None:
             return Outcome(OutcomeKind.UNAVAILABLE, error=UNRPA.hint)
+        if outside := _outside(archive):
+            return Outcome(OutcomeKind.FAILED, error=OUTSIDE.format(n=outside))
         argv = [*tool.argv_prefix, "-mp", str(dest), str(archive)]
         result = ctx.os.process.run(argv, timeout=3600, cancel=ctx.cancel)
         if not result.ok:

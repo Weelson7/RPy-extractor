@@ -121,8 +121,9 @@ class Duplicates(BatchRule):
             if len(candidates) < 2:
                 continue
             keep = min(candidates, key=lambda p: ("__" in p.stem, rel[p] in renames, rel[p]))
+            why = f"same bytes as {rel[keep]}"  # rests on the copy kept: its `basis`
             out += [
-                ctx.finding(self.rule_id, p, f"same bytes as {rel[keep]}", "trash")
+                ctx.finding(self.rule_id, p, why, "trash", basis=[rel[keep]])
                 for p in candidates
                 if p != keep
             ]

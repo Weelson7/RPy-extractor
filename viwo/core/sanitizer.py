@@ -19,6 +19,7 @@ from viwo.contracts.sanitizer import WRITES
 
 from .curation import trash
 from .pipeline.guard import guarded
+from .sanitizer_check import SEEN, hold_back, refuse_stale, remember
 from .sanitizer_journal import JOURNAL, move, plan_id_of, record, undo, ws_file
 from .sanitizer_rules import BatchRule, RuleContext, collect_rules, contained, rule_ids, sniff
 from .steps import Step
@@ -108,9 +109,7 @@ def plan(workspace: Path, sink=None, cancel=None, **opts) -> dict:
 
 
 def _save_plan(workspace: Path, files: list[Path], findings: list[dict], opts: dict) -> dict:
-    for finding in findings:  # remembered so that a stale plan is never applied
-        file = workspace.joinpath(*Path(finding["path"]).parts)
-        finding["size"] = file.stat().st_size if file.is_file() else -1
+    remember(workspace, findings)  # stamped so that a stale plan is never applied
     plan_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
     result = {"planId": plan_id, "recipeId": opts["recipe"], "scanned": len(files)}
     result |= {"findings": findings, "warnings": opts["warnings"]}
@@ -119,7 +118,10 @@ def _save_plan(workspace: Path, files: list[Path], findings: list[dict], opts: d
     write_atomic(folder / f"{plan_id}.json", json.dumps(result, indent=1))
     offset, limit = max(0, int(opts.get("offset") or 0)), int(opts.get("limit") or 0)
     page = findings[offset : offset + limit] if limit > 0 else findings[offset:]
-    page = [{**f, "index": offset + i} for i, f in enumerate(page)]  # accept[] indexes
+    page = [  # accept[] indexes; the stamps stay in the saved plan
+        {**{k: v for k, v in f.items() if k != SEEN}, "index": offset + i}
+        for i, f in enumerate(page)
+    ]
     return {**result, "findings": page, "total": len(findings), "offset": offset, "limit": limit}
 
 
@@ -171,8 +173,8 @@ def _write(workspace: Path, finding: dict, rule, ctx: RuleContext, journal: list
 
 
 def _chosen(workspace: Path, findings: list[dict], accept) -> list[dict]:
-    """The accepted findings of a plan, refused when a file changed since the scan.
-    "all-safe" is every finding that is not lossy; "all" every one; else a list of indexes."""
+    """The accepted findings of a plan, refused when a file they act on changed since the
+    scan. "all-safe" is every finding that is not lossy; "all" every one; else indexes."""
     try:
         if accept in ("all-safe", "all"):
             picked = [i for i, f in enumerate(findings) if accept == "all" or not f.get("lossy")]
@@ -181,12 +183,7 @@ def _chosen(workspace: Path, findings: list[dict], accept) -> list[dict]:
     except (TypeError, ValueError):
         raise ViwoError("invalid_request", "accept must be 'all-safe', 'all' or a list of indexes")
     chosen = [findings[i] for i in picked if 0 <= i < len(findings)]
-    for finding in chosen:
-        file = ws_file(workspace, finding["path"])
-        if "size" in finding and file and file.is_file() and file.stat().st_size != finding["size"]:
-            raise ViwoError(
-                "invalid_request", f"plan is stale: {finding['path']} changed; scan again"
-            )
+    refuse_stale(workspace, chosen)
     return chosen
 
 
@@ -198,6 +195,7 @@ def apply(workspace: Path, plan_id: str, accept="all-safe", sink=None, cancel=No
     if not path.is_file():
         raise ViwoError("not_found", f"no sanitizer plan {plan_id}")
     chosen = _chosen(workspace, json.loads(path.read_text(encoding="utf-8"))["findings"], accept)
+    chosen, held = hold_back(workspace, chosen, sink)  # a basis changed: said, the rest apply
     journal, failed, converted = [], [], []
     by_id, cache = {r.rule_id: r for r in rules or ()}, workspace / ROOT / "cache" / plan_id
     step = Step(sink, "apply", "Applying actions:", len(chosen))
@@ -218,7 +216,7 @@ def apply(workspace: Path, plan_id: str, accept="all-safe", sink=None, cancel=No
         shutil.rmtree(cache, ignore_errors=True)
     if chosen:
         step.done()
-    return _report(plan_id, chosen, journal, failed, converted)
+    return _report(plan_id, chosen, journal, failed, converted) | {"skipped": held}
 
 
 def _what(finding: dict) -> dict:

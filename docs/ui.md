@@ -157,7 +157,13 @@ it cannot act now (no lossless decoder, no ffmpeg); SCAN runs the picked one. A 
 `warnings` stand above the findings. Findings are ticked for you except report-only and LOSSY
 ones (tick those yourself); the bar counts trash, rename, copy and LOSSY copy; an applied row
 says what it became (RENAMED, IN TRASH, COPY MADE, LOSSY COPY MADE), and LAST CLEANUP lists
-each file with what it became and counts the copies UNDO removes.
+each file with what it became and counts the copies UNDO removes. SCAN only reads and runs while
+another job writes the workspace; APPLY SELECTED then answers `busy` (doc 12.3): a failed apply
+stands as an error box above the findings (`NOT APPLIED // WORKSPACE BUSY`, `Open JOBS →`) until
+the next apply or scan, besides its toast. An action held back because a file it rests on changed
+since the scan (the report's `skipped`, doc 5.2) stays unticked and unapplied in FINDINGS, the
+toast says how many, and LAST CLEANUP counts it under NOT APPLIED and lists its line with the
+failures in the NOT APPLIED box.
 
 Spacing between buttons is `base.css`'s, never a view's: buttons in a `.row` keep its gap, and a
 row of buttons right after a note, a field, a table or another row inside a panel body, a

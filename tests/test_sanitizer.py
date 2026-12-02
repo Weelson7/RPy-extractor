@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,12 +54,13 @@ class SanitizerSafetyTests(unittest.TestCase):
             plan = sanitizer.plan(ws)
             sized = next(f for f in plan["findings"] if "size" in f)
             target = ws / sized["path"]
-            original = target.read_bytes()
+            original, seen = target.read_bytes(), target.stat()
             target.write_bytes(original + b"changed since the scan")
             with self.assertRaises(ViwoError) as err:
                 sanitizer.apply(ws, plan["planId"])
             self.assertIn("plan is stale", err.exception.message)
             target.write_bytes(original)
+            os.utime(target, ns=(seen.st_atime_ns, seen.st_mtime_ns))  # as the scan saw it
             with self.assertRaises(ViwoError):
                 sanitizer.apply(ws, plan["planId"], accept="nonsense")
             gone = next(
@@ -76,6 +78,95 @@ class SanitizerSafetyTests(unittest.TestCase):
             self.assertEqual(undone["restored"], len(done["moved"]) - 1)
             again = sanitizer.undo(ws, done["undoToken"])  # the journal kept the one left
             self.assertEqual(again["notRestored"], [moved["to"]])
+
+
+def bump(path: Path, data: bytes) -> None:
+    """Rewrite a file and move its modification time on by a second: a change made inside one
+    clock tick of the scan is still a change."""
+    seen = path.stat().st_mtime_ns
+    path.write_bytes(data)
+    os.utime(path, ns=(seen, seen + 1_000_000_000))
+
+
+class StaleBasisTests(unittest.TestCase):
+    """SQC-CLEAN-03: an action whose justification rests on another file (the copy a duplicate
+    is "the same bytes as", a source a plugin rule judged it against) is held back and said
+    when that file changed or is gone since the scan; the rest of the plan applies, the counts
+    say it, and undo stays exact."""
+
+    def test_a_changed_original_holds_its_duplicates_back(self) -> None:
+        for change in ("append", "same size", "gone"):
+            with self.subTest(change), tempfile.TemporaryDirectory() as tmp:
+                ws = make_workspace(Path(tmp))
+                plan = sanitizer.plan(ws)
+                dupes = [f for f in plan["findings"] if f["rule"] == "core.duplicate"]
+                self.assertEqual([f["basis"] for f in dupes], [["png/copy.png"]] * 2)
+                self.assertNotIn("seen", plan["findings"][0])  # the stamps stay in the plan
+                keep = ws / "png" / "copy.png"
+                data = keep.read_bytes()
+                if change == "gone":
+                    keep.unlink()
+                else:
+                    bump(keep, data + b"\0" if change == "append" else data[::-1])
+                before = tree_hashes(ws, skip_reserved=True)
+                events: list = []
+                done = sanitizer.apply(ws, plan["planId"], sink=events.append)
+                self.assertEqual((done["applied"], done["trashed"], done["failed"]), (4, 3, []))
+                warned = [e.message for e in events if e.level == "warn"]
+                self.assertEqual(sorted(warned), sorted(done["skipped"]))
+                word = "is gone" if change == "gone" else "changed"
+                for path in ("jpg/photo.jpg", "png/ok.png"):
+                    line = f"{path}: trash not applied: png/copy.png {word} since the scan"
+                    self.assertTrue(any(s.startswith(line) for s in done["skipped"]), done)
+                    self.assertTrue((ws / path).is_file())
+                undone = sanitizer.undo(ws, done["undoToken"])
+                self.assertEqual((undone["restored"], undone["notRestored"]), (4, []))
+                self.assertEqual(tree_hashes(ws, skip_reserved=True), before)
+
+    def test_a_same_size_edit_of_an_acted_on_file_refuses_the_plan(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = make_workspace(Path(tmp))
+            plan = sanitizer.plan(ws)
+            other = ws / "jpg" / "other.jpg"
+            bump(other, other.read_bytes()[::-1])
+            with self.assertRaises(ViwoError) as err:
+                sanitizer.apply(ws, plan["planId"])
+            self.assertIn("plan is stale: jpg/other.jpg changed", err.exception.message)
+            self.assertFalse((ws / ".trash").exists())  # nothing moved
+
+    def test_a_plugin_rule_basis_through_the_api_and_the_cli_text(self) -> None:
+        from viwo import cli_format
+        from viwo.core.sanitizer_rules import SanitizerRule
+
+        class Judged(SanitizerRule):  # a cache judged against its source
+            rule_id, owner, category, cost = "generic.cache", "generic", "junk", 0
+
+            def applies_to(self, path):
+                return path.suffix == ".import"
+
+            def inspect(self, path, ctx):
+                why = "cache of png/cut.png"
+                return [ctx.finding(self.rule_id, path, why, "trash", basis=["png/cut.png"])]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws = make_workspace(root)
+            app = app_module.App(runtime(root))
+            app.set_workspace(ws)
+            app.rt.plugins["generic"].sanitizer_rules = lambda: [Judged()]
+            plan = POST["/api/sanitizer/plan"](app, {})
+            cache = next(f for f in plan["findings"] if f["rule"] == "generic.cache")
+            bump(ws / "png" / "cut.png", b"the source was rebuilt")
+            done = POST["/api/sanitizer/apply"](app, {"planId": plan["planId"], "accept": "all"})
+            self.assertTrue(done["success"], done)
+            self.assertTrue((ws / cache["path"]).is_file())  # held back
+            self.assertEqual(len(done["skipped"]), 1)
+            self.assertIn("png/cut.png changed since the scan", done["skipped"][0])
+            self.assertEqual(done["applied"], 5)  # the others of the plan still apply
+            events = app.jobs.get(done["jobId"]).events
+            self.assertIn(done["skipped"][0], [e.message for e in events if e.level == "warn"])
+            text = cli_format.sanitize(plan | {"applied": done})
+            self.assertIn("Not applied 1 action(s): a file they rest on changed", text)
 
 
 class SanitizerTests(unittest.TestCase):

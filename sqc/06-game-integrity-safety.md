@@ -90,9 +90,13 @@ runs, from another terminal:
 
 Expected: `.extraction_metadata\lock` exists while the first run lasts. 1 and 2: `viwo: busy:
 workspace C:\sqc\_ws\busy is locked by another ViWo process, which still runs`, hint `wait for it
-to finish; the lock is ...\.extraction_metadata\lock`, exit 1 (doc 4.3, 12.3: cleanup apply is a
-writing job). A plan (`viwo sanitize` without `--apply`) only reads and may run. 3: the error box
-`WORKSPACE BUSY` with the link `Open JOBS →`.
+to finish; the lock is ...\.extraction_metadata\lock`, exit 1 (doc 4.3, 12.3: cleanup apply and
+undo are writing jobs; `--undo TOKEN` answers the same). A plan (`viwo sanitize` without
+`--apply`) only reads and runs. 3: SCAN runs and lists its findings (a plan only reads); APPLY
+SELECTED shows the error box `NOT APPLIED // WORKSPACE BUSY` above the findings, with the message
+`workspace ...\busy is locked by another ViWo process, which still runs`, the hint naming the lock
+file and the link `Open JOBS →`, and the toast `Cleanup not applied: ...` (`/api/sanitizer/apply`
+answers `code: busy`); nothing is moved.
 
 ## SQC-SAFE-07 (P1) Interrupted run leaves a consistent workspace
 
@@ -164,8 +168,8 @@ Cleanup: delete `C:\sqc\doom\game\out` if it was created.
 | SQC-SAFE-03 | PASS | the four warnings; 12 files, names as listed; nothing outside; `C:\drive-abs.txt` and `C:\abs-root.txt` absent | agent | 2026-11-23 |
 | SQC-SAFE-04 | PASS 1-3 (step 3 through the API) | 1: refused exit 3, only `keep.txt`. 2: refused exit 3. 3: `owned: false`; clear-trash refused with the message; `keep.txt` alone | agent | 2026-11-23 |
 | SQC-SAFE-05 | PASS | 52.7 s; peak private 27 MB, working set 1063 MB (mapped pages); zeros.bin 1,073,741,824 bytes; `Scanning zeros.bin (1024 MB)`; exit 0 | agent | 2026-11-23 |
-| SQC-SAFE-06 | FAIL step 2; PASS step 1; NOT RUN step 3 | lock file present during the run. 1: `viwo: busy: ... locked by another ViWo process, which still runs`, exit 1. 2: `viwo sanitize --apply` ran anyway (`Applied 0 action(s)`, exit 0): the CLI cleanup apply does not take the workspace lock | agent | 2026-11-23 |
+| SQC-SAFE-06 | PASS 1-2; PASS 3 through the API (the box NOT RUN in a browser) | version: 1.40.2. Lock file present during the zip-bomb run. 1, 2 and `--undo`: `viwo: busy: ... locked by another ViWo process, which still runs`, hint naming `...\busy\.extraction_metadata\lock`, exit 1; plain `viwo sanitize` ran (exit 0). 3: `/api/sanitizer/plan` succeeded; `/api/sanitizer/apply`, `/undo`, `/api/clear-trash`, `/api/trash` answered `code: busy` with that hint; the extraction still ran | agent | 2026-12-02 |
 | SQC-SAFE-07 | FAIL | the rerun worked, game unchanged; but the killed run's staging folder `viwo-data\tmp\viwo-20261123-100533-0001-_11imb9e` (1.0 GB) stayed after the next run and nothing named it | agent | 2026-11-23 |
 | SQC-SAFE-08 | PASS | no hit for the Unreal key or `ab`x32 in any record, provenance or `viwo-data` file; `<secret>` in the records | agent | 2026-11-23 |
 | SQC-SAFE-09 | PASS 1-2; NOT RUN 3-4 | 1: `[CLI] memory ceiling for ViWo's own process: 15.8 GB (50 % of the machine)`; the log holds `[SERVER] memory ceiling ...` at each start; plain `info` prints none. 2: `[CLI] memory ceiling off ([startup] memory_limit = 0)`. 3-4: games not installed | agent | 2026-11-23 |
-| SQC-SAFE-10 | FAIL | after extracting `doom\game`: step 2 `viwo extract zip-basic --workspace C:\sqc-a\doom\game\out` succeeded (exit 0) and wrote a workspace inside the Doom game folder; step 3 `viwo repack C:\sqc-a\_ws\zip --out C:\sqc-a\doom\game\copy` (one edit) built and verified a patched copy inside it (exit 0). With a game path the guard compares only with that run's own game, not with `games.json`. `viwo sanitize C:\sqc-a\doom\game --apply` was refused (exit 3, hint naming games.json): the path-less guard works. Both folders removed afterwards | agent | 2026-11-23 |
+| SQC-SAFE-10 | PASS | version: 1.40.2. Fixtures in a scratch folder, `doom\game` and `zip-basic\game` extracted first (both in games.json). 2: `refused: the workspace (...\doom\game\out) is inside the game folder (...\doom\game)`, hint naming games.json, exit 3. 3: sanitize `refused: the workspace (...\doom\game) is the game folder`, exit 3; repack (one edit) `refused: the patched copy (...\doom\game\copy) is inside the game folder`, exit 3. `doom\game` holds its three WADs only. Through the API (`viwo serve`): extract into an active workspace inside the game, `/api/repack` into `doom\game\copy` and `/api/workspace/adopt` of the game all `refused`. Still allowed: repack into a free folder and again into that same patched copy (also after it was extracted, so remembered), extract into a free workspace | agent | 2026-12-02 |

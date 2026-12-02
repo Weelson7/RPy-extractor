@@ -74,7 +74,8 @@ BatchRule (dedupe, renumber): inspect_all(paths, ctx, earlier) -> [finding]; run
                     earlier findings, never trashes the last copy of a file
 RuleContext { workspace, cancel, sink, cache }
 
-finding  { rule, path, severity info|warn|error, message, action, to?, slot?, lossy, size }
+finding  { rule, path, severity info|warn|error, message, action, to?, slot?, basis?[], lossy,
+           size }
 action   none | rename | trash | convert | replace | transcode
 recipe   { id, name, phase, lossy, rules[], unready }
          phase1-safe (core.zero_byte, core.junk, core.extension, core.duplicate, core.health,
@@ -82,7 +83,7 @@ recipe   { id, name, phase, lossy, rules[], unready }
          (lossy), phase3-renumber
 plan     { planId, recipeId, scanned, findings[] (a page), warnings[], total, offset, limit }
 report   { planId, applied, moved[], trashed, converted[] {path, made[], rule, action, lossy},
-           failed[], undoToken }
+           failed[], skipped[], undoToken }
 undo     { restored, removed, notRestored[] }
 journal  [now, before] a move | {made, sha256} a file the sanitizer wrote
 ```
@@ -96,7 +97,18 @@ journal  [now, before] a move | {made, sha256} a file the sanitizer wrote
   is named in `failed` with the tool's reason (the spare's and the main's when the spare stood
   in); a spare that stood in for a converted file is a warn event. The report says per file
   what it became (`converted[].made`).
-- A plan remembers each file's size; apply refuses a stale plan (`plan is stale`).
+- A plan never acts on a justification that no longer holds (`core/sanitizer_check.py`). The
+  saved plan stamps (size and modification time) each finding's own file and every file in its
+  `basis`: the files its justification rests on besides its own (`core.duplicate`: the copy
+  kept, the one it is "the same bytes as"; a plugin rule names its own, a source it judged the
+  file against). At apply, before any action runs: a changed file an accepted action acts on
+  refuses the whole plan (`plan is stale: <path> changed; scan again`; a report-only finding
+  acts on nothing); an action whose basis file changed or is gone is not applied and is said,
+  one line each in `skipped` (`<path>: <action> not applied: <basis> changed since the scan
+  (<message>); scan again`), a warn event, a CLI warning and the count line `Not applied N
+  action(s)`, while the other actions of the plan apply. A held-back action is not journaled,
+  so undo is exactly the actions applied. The API's findings show `size` and `basis`, not the
+  stamps.
 - Plan, apply and undo write into the workspace (`.sanitizer/`, moves): a folder that may be a
   game (a game the guard knows, a patched copy, or files without the ViWo workspace marker) is
   refused first (doc 3.1).
@@ -119,5 +131,5 @@ journal  [now, before] a move | {made, sha256} a file the sanitizer wrote
 
 `viwo sanitize WORKSPACE [--recipe ID]` prints the plan (the safe recipe without `--recipe`);
 `--apply` applies every action of the plan: of a lossy recipe only when `--recipe` names it;
-`--undo TOKEN` undoes an apply. The text form lists what each file became; failures and the
-recipe's `warnings` are envelope warnings.
+`--undo TOKEN` undoes an apply. The text form lists what each file became; failures, actions
+held back (`skipped`) and the recipe's `warnings` are envelope warnings.

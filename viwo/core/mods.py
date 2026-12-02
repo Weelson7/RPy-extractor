@@ -18,6 +18,7 @@ from viwo.contracts.errors import ViwoError
 
 from . import patchsets
 from .pipeline.collect import sha256
+from .pipeline.guard import outside_games
 from .roundtrip import MARKER, prepare_copy
 
 MANIFEST = "viwo-mod.json"
@@ -52,6 +53,7 @@ def pack(game: Path, copy: Path, out: Path, name: str = "", needs: dict | None =
         raise ViwoError("invalid_request", f"{copy} is not a ViWo patched copy")
     if out.resolve().is_relative_to(game.resolve()):
         raise ViwoError("refused", f"the mod ({out}) is inside the game folder")
+    outside_games(out, "mod")  # nor in any other game the guard knows (doc 3.1)
     files = changes(game, copy)
     if not files:
         raise ViwoError("failed", "the patched copy does not differ from the game")

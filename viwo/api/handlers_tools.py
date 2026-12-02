@@ -71,7 +71,10 @@ def sanitize_handler(op: str) -> Callable[[App, dict], dict]:
             token = str(d.get("undoToken", ""))
             return {"success": True, **sanitizer.undo(folder, token, sink, cancel)}
 
-        return app.locked_job("cleanup", folder, run, writes=op != "plan")
+        if op == "plan":  # only reads (its plan file lands in .sanitizer/): runs while a job
+            where = {"workspace": folder}  # holds the lock, as `viwo sanitize` without --apply
+            return app.job("cleanup", lambda jid, sink, cancel: run(sink, cancel), where)
+        return app.locked_job("cleanup", folder, run)  # apply and undo move files: busy
 
     return handler
 
@@ -87,7 +90,7 @@ def repack_workspace(app: App, d: dict) -> dict:
         def plan() -> dict:
             return {"success": True, **repack(app.rt, folder, None, apply=False, mode=mode)}
 
-        return app.locked(plan, folder, False)
+        return app.answer(plan, folder)  # only reads: no lock, as `viwo repack --plan`
     out = path_param(d, "out")  # absolute only (doc 4.1 rule 6): never the server's own folder
     if out is None:
         return failure(

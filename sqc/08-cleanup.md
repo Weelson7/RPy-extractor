@@ -51,19 +51,25 @@ png/copy.png)`...), then `7 finding(s) in 8 file(s), plan <id> (phase1-safe)`; n
 `<ws>\.sanitizer\journal\<id>.json`, the trash `.trash\items\...`. 3: `Restored 6 file(s), removed
 0 made`; every file back. 4: an envelope whose `data` holds `planId`, `recipeId`, `scanned`,
 `findings` (each `rule`, `path`, `message`, `action`, `severity`, `lossy`, `size`, `index`, `to`
-for a rename), `warnings`, `total`, `offset`, `limit`.
+for a rename, `basis` for a duplicate: `["png/copy.png"]`), `warnings`, `total`, `offset`,
+`limit`.
 
-## SQC-CLEAN-03 (P1) Applying a stale plan is refused
+## SQC-CLEAN-03 (P1) A stale plan: refused, or its actions held back
 
 Steps:
 1. Plan (UI `SCAN` or `POST /api/sanitizer/plan`); change a file the plan acts on
    (`Set-Content <ws>\txt\empty.txt "now it has content"`); `APPLY SELECTED` with that plan.
 2. Plan again; change the file the duplicates are measured against (`png\copy.png`, append one
-   byte); apply that plan.
+   byte); apply that plan (every finding ticked); then undo.
 
 Expected: 1: `plan is stale: txt/empty.txt changed; scan again` (error box `CHECK YOUR INPUT`),
-nothing is moved; `SCAN AGAIN` then works. 2: the same refusal naming `png/copy.png`: the two
-duplicates are no longer duplicates and must not be trashed.
+nothing is moved; `SCAN AGAIN` then works. 2: the two duplicates are no longer duplicates and
+are not trashed; the other actions apply. API: `applied 3`, `trashed 2`, `skipped` holds
+`jpg/photo.jpg: trash not applied: png/copy.png changed since the scan (same bytes as
+png/copy.png); scan again` and the same line for `png/ok.png`; both files stay. UI: the toast
+says `2 not applied: a file they rest on changed, scan again`; `LAST CLEANUP` shows `APPLIED 3`,
+`NOT APPLIED 2` and both lines in the `NOT APPLIED` box; the two rows stay unapplied in
+`FINDINGS`. The undo restores the 3 (`restored 3`, `notRestored []`).
 
 ## SQC-CLEAN-04 (P1) Health findings are never applied
 
@@ -126,7 +132,7 @@ Expected:
 |----|--------|-------|--------|------|
 | SQC-CLEAN-01 | PASS API; NOT RUN UI | version: 1.36.0+search+apk (unreleased). Plan `scanned 8`, `total 7`; apply without duplicates `applied 4`, `trashed 3`; undo `restored 4` | agent | 2026-11-23 |
 | SQC-CLEAN-02 | PASS | 7 findings; `Applied 6 action(s); undo with --undo 20261123-095404-4dcada`; `Restored 6 file(s), removed 0 made`; JSON keys as written | agent | 2026-11-23 |
-| SQC-CLEAN-03 | PASS step 1; FAIL step 2 (API) | 1: `plan is stale: txt/empty.txt changed; scan again`, nothing moved. 2: with `png/copy.png` changed after the plan, the apply went through (`applied 6`): `jpg/photo.jpg` and `png/ok.png` went to the trash as duplicates of a file that no longer matched them | agent | 2026-11-23 |
+| SQC-CLEAN-03 | PASS API; NOT RUN UI | version: 1.40.2. Through the HTTP API of `viwo serve`: 1: `plan is stale: txt/empty.txt changed; scan again`, no `.trash`. 2: plan `total 6`, both duplicates with `basis ["png/copy.png"]`; after one byte appended to `png/copy.png`: `applied 3`, `trashed 2`, `failed []`, `skipped` the two `... trash not applied: png/copy.png changed since the scan (same bytes as png/copy.png); scan again` lines; `photo.jpg` and `ok.png` in place; undo `restored 3`, `notRestored []` | agent | 2026-12-02 |
 | SQC-CLEAN-04 | PASS API; NOT RUN UI | every index accepted: `applied 6`, `cut.png` in place | agent | 2026-11-23 |
 | SQC-CLEAN-05 | PASS CLI; NOT RUN UI | `0 finding(s) in 5 file(s)`; `0 finding(s) in 0 file(s)` | agent | 2026-11-23 |
 | SQC-CLEAN-06 | PASS | `restored 5`, `notRestored [".trash/items/db/Thumbs.db"]`; again: `restored 0`, the same `notRestored`; a fully undone CLI token: `not_found: nothing to undo for <id>`, exit 1 | agent | 2026-11-23 |

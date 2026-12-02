@@ -248,6 +248,16 @@ class ServerTests(unittest.TestCase):
 
 
 class ServeTests(unittest.TestCase):
+    def test_a_second_server_cannot_listen_on_the_port_in_use(self) -> None:
+        from viwo.api.listen import QuietServer
+
+        first = QuietServer(("127.0.0.1", 0), Handler)
+        try:
+            with self.assertRaises(OSError):  # on Windows SO_REUSEADDR would have let it in
+                QuietServer(("127.0.0.1", first.server_address[1]), Handler).server_close()
+        finally:
+            first.server_close()
+
     """viwo serve: every way it ends says why, with its own exit code."""
 
     def _app(self, strict: bool = False):

@@ -4,7 +4,6 @@ import json
 import mimetypes
 import os
 import secrets
-import sys
 import threading
 import webbrowser
 from http.cookies import CookieError, SimpleCookie
@@ -18,6 +17,7 @@ from viwo.core.curation.sorting import resolve
 from . import plugin_assets, routes
 from .app import App, failure, get_app
 from .handlers import GET, POST
+from .listen import QuietServer
 from .peers import OURS, UNTRUSTED, WILDCARD_OR_LOOPBACK, loopback, same, send_all, under
 from .ranges import ABORTED, _copy, byte_range
 
@@ -230,14 +230,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_file(
             target, html_token=page and (local or keyed), cookie=page and keyed and not local
         )
-
-
-class QuietServer(ThreadingHTTPServer):
-    """socketserver prints every handler exception; a client that went away is not one."""
-
-    def handle_error(self, request, client_address) -> None:
-        if not isinstance(sys.exc_info()[1], ABORTED):
-            super().handle_error(request, client_address)
 
 
 def make_server(app: App, host: str | None = None, port: int | None = None) -> ThreadingHTTPServer:

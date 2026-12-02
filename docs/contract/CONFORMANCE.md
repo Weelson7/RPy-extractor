@@ -191,6 +191,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 3.1 stage order and events | implemented | `core/pipeline/runner.py` `_stages` |
 | 3.1 guard: one guard hands every writer its folder (not the game, not inside it, not holding it; no marker exempts a folder), before any lock, claim or copy | implemented | `core/pipeline/guard.py` `guarded`: extraction, capture, attach, analysis, dynamic runs, patched copies (repack, patch, mod, agents), sanitizer, the API's claims and locks; `tests/test_game_guard.py` drives every CLI command that takes a game and a folder |
 | 3.1 guard without a game path (dump, trace, hook, profile, record, sanitize, `unpack --out`, `diff --out`) | implemented | `pipeline/guard.py` `outside_games` (the remembered games of `viwo-data/games.json`, Steam libraries, Epic and GOG install marks, patched copies and their insides) then `_unowned`; `tests/test_game_guard.py`. A game ViWo was never given, from no store with marks, is still out of reach |
+| 3.1 the games it knows, also with a game path (a run's own game never makes another writable; a patched copy's target may be a patched copy, reused); the writers with a target of their own (search report, isolation workspace, merger output, save-remaining, workspace conversion, mod zip, diag zip) and the API's writes into the active workspace | implemented | `pipeline/guard.py` `guarded` calls `outside_games(reuse=...)`; `outside_games` in `core/search.py`, `isolation/session.py` `start`, `merger/build.py` `build`, `curation/sorting.py` `save_remaining`, `adopt.py` `_refused`, `mods.py` `pack`, `diag.py` `bundle`, `api/app.py` `App.locked`; `tests/test_guard_known_games.py` (property over known games, every CLI command for another game, the API routes and writers) |
 | 3.1 wrapper re-detection (`.asar`, `package.nw`; Android `.apk`, `.obb`, bundles and a bundle's APK) | implemented | `core/pipeline/export.py` `rewrap`, `_wrapper`; `tests/test_formats.py::test_engine_inside_an_asar_is_redetected`, `tests/test_android.py` (Godot inside an APK, Unity inside a bundle's APK) |
 | 3.1 carve modes and claimed suffixes | implemented | `core/pipeline/carving.py` |
 | 3.1 COLLECT copy/move, dedupe by hash, unreadable files named (also one held while it is copied) | implemented | `core/pipeline/collect.py`; `tests/test_collect_holds.py` |
@@ -229,6 +230,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 5.1 plugin rule providers | implemented | the rule types in `contracts/sanitizer.py` (a plugin cannot import core), `collect_rules`; Ren'Py's `renpy.cache` (`plugins/renpy/__init__.py`); `tests/test_plugin_providers.py` |
 | 5.2 rule model, cost order, batch rule last | implemented | `contracts/sanitizer.py` (the types), `core/sanitizer_rules.py` |
 | 5.2 plan pages, stale plan refused, journal, undo, undoable cancel | implemented | `core/sanitizer.py` |
+| 5.2 stamps (size, modification time) of each finding's file and its `basis`; a changed basis holds back only the actions resting on it, said in `skipped` | implemented | `core/sanitizer_check.py`, `core.duplicate`'s basis in `core/sanitizer_rules.py`; `tests/test_sanitizer.py` `StaleBasisTests` |
 | 5.2 files made journaled; undo removes them while unchanged, keeps and names an edited one | implemented | `core/sanitizer_journal.py`, `core/provenance.py` `add`/`forget` |
 | 5.3 routes and CLI (recipes with `unready`, `accept: all`, `--recipe`), CLEANUP's recipe picker with the LOSSY mark | implemented | `api/handlers_tools.py`, `cli_extra.py`, `cli_args.py`, `web/js/views/cleanup.js`, `web/js/views/cleanup-recipes.js` |
 
@@ -359,7 +361,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 12.3 job kinds | implemented | `api/handlers_jobs.py` `KINDS`, `api/handlers.py` (merge), `api/handlers_system.py` (indexes) |
 | 12.3 JOBS view links each kind to its view | implemented | `web/js/views/jobs.js` `KIND`: patch and mod to 14, the runtime kinds to 13 |
 | 12.3 run records, replay | implemented | `core/records.py`, `cli.py` |
-| 12.3 workspace lock for writing jobs, `busy` | implemented | `core/workspace.py`, `api/app.py` `locked_job` |
+| 12.3 workspace lock for writing jobs in both clients, `busy`; plans read without it | implemented | `core/workspace.py`, `api/app.py` `locked_job`, `cli_lock.py` `held`; `tests/test_lock_writers.py` |
 | 12.3b envelope and codes | implemented | `contracts/errors.py` |
 | 12.4 commands grouped by arm, `viwo <arm>` | implemented | `cli_arms.py`, `cli_args.py`; `tests/test_cli.py` |
 | 12.4 every command of the table | implemented | `cli.py`, `cli_check.py`, `cli_extra.py`, `cli_dynamic.py`, `cli_patch.py` |

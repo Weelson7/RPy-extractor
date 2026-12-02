@@ -10,6 +10,7 @@ from viwo.contracts.errors import Envelope, ViwoError
 
 from .cli_extra import context_factory, empty_out
 from .cli_extra import event_printer as printer
+from .cli_lock import held
 
 
 def _check_one(rt, slot_id: str, backend_id: str, role: str) -> dict:
@@ -130,7 +131,8 @@ def analyze_command(rt, args) -> Envelope:
             )
         wait_for(opened["pid"])  # the tool is ViWo's child: it would die with this process
         return Envelope.success(opened)
-    return Envelope.success(analyze(rt, req, printer(args)))
+    with held(args.workspace, args.game):  # .analysis/ lands in it: busy while another run holds it
+        return Envelope.success(analyze(rt, req, printer(args)))
 
 
 def diff_command(args) -> Envelope:

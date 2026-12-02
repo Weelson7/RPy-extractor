@@ -78,7 +78,8 @@ class CaptureRequest:
 def _prepare(rt, req: CaptureRequest) -> set[str]:
     """Check the target workspace; returns the hashes static extraction already produced."""
     folder = guarded(req.game, req.workspace, temp=rt.temp_root)
-    if folder.is_dir() and any(folder.iterdir()) and not ws.has_marker(folder):
+    own = folder.is_dir() and any(not ws.is_reserved(p.name) for p in folder.iterdir())
+    if own and not ws.has_marker(folder):  # dot-entries (the lock it is held by) are ViWo's
         raise ViwoError("refused", f"{folder} is not empty and is not a ViWo workspace")
     known = _known_hashes(folder) if folder.is_dir() else set()
     claim(folder)

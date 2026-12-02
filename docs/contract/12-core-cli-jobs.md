@@ -44,9 +44,15 @@ kinds     extract survey repack patch mod preflight install capture dump trace h
   ini, the slot bindings, each tool's version and the result to
   `.extraction_metadata/runs/<job id>.json` (`viwo/core/records.py`). `viwo replay RECORD` re-runs
   it; with the same tools it gives the same workspace.
-- **Concurrency:** one lock per workspace (doc 4.3). Writing jobs (extract, merge, cleanup apply,
-  repack, patch, mod, capture, analyze) hold it for their run; a short curation call takes it
-  with a timeout and answers `busy` (409) otherwise.
+- **Concurrency:** one lock per workspace (doc 4.3). Writing jobs (extract, merge, cleanup apply
+  and undo, repack, patch, mod, capture, analyze) hold it for their run, in the CLI as in the
+  server (`cli_lock.py` `held`, `api/app.py` `locked_job`): the lock of the workspace they change,
+  of the patched copy patch and mod write (mod pack: the copy it reads), and of the workspace a
+  repack reads; a short curation call takes it at once. While another job or ViWo process holds
+  it, each answers `busy` (409, CLI exit 1) naming the lock file and changes nothing; an owner
+  that is gone does not block (doc 4.3). The game-folder guard runs before the lock is taken, and
+  a folder with files ViWo did not make gets no lock file. What only reads takes no lock and runs
+  meanwhile: a cleanup or repack plan, the status, a survey, a search.
 - **Cancellation:** the job's `CancelToken`; the OS layer kills the tool's process tree.
 
 ## 12.3b Result envelope
@@ -65,7 +71,7 @@ code     invalid_request | not_found | busy | unavailable | needs_key | needs_de
   that is off); `needs_decision` asks for a choice (re-extraction, capture confirmation).
 - `internal` is a programming error: the trace goes to the log, never into the response.
 
-## 12.4 CLI (`viwo/cli.py`, `cli_args.py`, `cli_arms.py`, `cli_check.py`, `cli_extra.py`, `cli_dynamic.py`, `cli_patch.py`, `cli_search.py`, `cli_format.py`)
+## 12.4 CLI (`viwo/cli.py`, `cli_args.py`, `cli_arms.py`, `cli_check.py`, `cli_extra.py`, `cli_dynamic.py`, `cli_patch.py`, `cli_search.py`, `cli_lock.py`, `cli_format.py`)
 
 Commands are grouped by arm; `viwo -h` lists them, `viwo <arm>` lists one arm, and
 `viwo <arm> <command> ...` is the same as `viwo <command> ...`.
@@ -118,7 +124,9 @@ printed in text mode.
   `invalid_request` with the list.
 - `GET /api/jobs`, `GET /api/jobs/<id>`, `GET /api/jobs/<id>/events?from=N` (polling),
   `POST /api/jobs/<id>/cancel` (the only cancellation route).
-- Curation actions (sorting, trash, rename) are synchronous calls under the workspace lock.
+- Curation actions (sorting, trash, rename, clear trash, keep selected, save remaining) are
+  synchronous calls under the workspace lock (`App.locked`); switching the active workspace
+  changes no file and takes none, converting a folder (`/api/workspace/adopt`) holds it.
 
 ## 12.6 Packaging
 

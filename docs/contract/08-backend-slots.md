@@ -161,7 +161,7 @@ slot's identifier; doc 2.5):
 | `unarchive.tar` | core | `py-tarfile` | `sevenzip-cli` | `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tbz`, `.tbz2`, `.tar.xz`, `.txz` |
 | `unarchive.7z` | core | `sevenzip-cli` | `py7zr` | |
 | `unarchive.rar` | core | `unrar-cli` | `sevenzip-cli` | |
-| `unarchive.rpa` | renpy | `rpa-safe` | `unrpa` (GPL-3.0, subprocess) | restricted unpickler (D11) |
+| `unarchive.rpa` | renpy | `rpa-safe` | `unrpa` (GPL-3.0, subprocess) | restricted unpickler (D11); unrpa writes every member where its name says, so an archive naming one out of the folder is not handed to it: it fails over to `rpa-safe`, which skips that member and says so |
 | `unarchive.unitypackage` | unity | `py-tarfile` | `sevenzip-cli` | |
 | `unarchive.pck` | godot | `gdre-tools` | `godotpcktool` | `GDPC` head or exe trailer; embedded PCKs carved first |
 | `unarchive.upak` | unreal | `repak-cli` | `quickbms-cli` (when the quickbms plugin is on and a `.pak` script exists) | AES per D18 |

@@ -3,6 +3,7 @@
 
 import sys
 
+from viwo.cli_lock import held
 from viwo.contracts.errors import Envelope, ViwoError
 
 FIELDS = ("pid", "name", "seconds", "game", "exe", "copy", "timeout", "script")
@@ -34,7 +35,8 @@ def capture(rt, args) -> Envelope:
         for warning in warnings(rt, args.game):
             print(f"[CAPTURE:WARN] {warning}", file=sys.stderr)
     req = CaptureRequest(args.game, args.exe, args.workspace, args.confirm, args.auto)
-    return Envelope.success(capture(rt, req, note))
+    with held(args.workspace, args.game):  # captures land in it: busy while another run holds it
+        return Envelope.success(capture(rt, req, note))
 
 
 def attach(rt, args) -> Envelope:

@@ -6,7 +6,6 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 from viwo.contracts.pipeline import (
     CarveMode,
@@ -17,10 +16,11 @@ from viwo.contracts.pipeline import (
 )
 from viwo.core.hooks import Hooks
 from viwo.core.jobs import JobRunner
+from viwo.core.pipeline.guard import outside_games
 from viwo.core.pipeline.runner import extract
 from viwo.core.wiring.boot import Runtime, boot
 from viwo.core.wiring.memory import guard
-from viwo.core.workspace import precheck, workspace_lock
+from viwo.core.workspace import foreign, precheck, workspace_lock
 
 
 class App:
@@ -139,9 +139,13 @@ class App:
         """A call under the workspace lock: busy while a job writes there. One that writes
         into a foreign folder (a game folder, or the user's own, opened as the workspace) is
         refused: nothing there is trashed, deleted or renamed. A read-only call into a
-        foreign folder runs without the lock, so nothing is written there."""
+        foreign folder runs without the lock, so nothing is written there. A call that writes
+        into a game the guard knows (doc 3.1), a workspace made there included, is refused."""
         target = folder or self.workspace
-        try:
+
+        def held() -> dict:
+            if writes:
+                outside_games(target, "folder", reuse=True)  # a patched copy: patched in place
             if foreign(target):
                 if writes:
                     raise ViwoError(
@@ -154,10 +158,19 @@ class App:
                 if writes:
                     self.release_previews()
                 return fn()
+
+        return self.answer(held, target)
+
+    def answer(self, fn: Callable[[], dict], folder: Path | None = None) -> dict:
+        """fn(), or its refusal or OS failure in the v1 failure shape (said, never a 500). A
+        call that only reads (a plan) runs through this alone: it never waits for the lock."""
+        try:
+            return fn()
         except ViwoError as exc:
             return failure(exc)
         except OSError as exc:  # a read-only, vanished or open file: said, not a 500
-            return failure(ViwoError("failed", f"{exc.filename or target}: {in_use(exc)}"))
+            where = exc.filename or folder or self.workspace
+            return failure(ViwoError("failed", f"{where}: {in_use(exc)}"))
 
     def locked_job(self, kind: str, folder: Path, fn: Callable[..., dict], writes=True, game=None):
         """fn(sink, cancel) runs as a job under the workspace lock."""
@@ -174,14 +187,6 @@ def in_use(exc: OSError) -> str:
             "close it, then try again"
         )
     return exc.strerror or str(exc)
-
-
-def foreign(folder: Path) -> bool:
-    """A folder with files of its own that neither ViWo workspace nor ViWo patched copy marks:
-    a game folder, or the user's. An empty or ViWo-only folder is not foreign."""
-    if not folder.is_dir() or ws.has_marker(folder) or (folder / ".viwo-patched").is_dir():
-        return False
-    return any(not ws.is_reserved(p.name) for p in folder.iterdir())
 
 
 _STATE: dict[str, App] = {}

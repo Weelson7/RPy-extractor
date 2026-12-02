@@ -10,18 +10,18 @@ commercial game, on v1.36.0 plus search and APK (now v1.39.0 and v1.40.0). Each 
 names the check that failed; the check's row in `sqc/` holds the exact output. Not fixed.
 
 ### A1. Safety rules broken
-- [ ] **SQC-SAFE-10 — writes into a game ViWo already knows.** After extracting a game,
+- [x] (1.40.2) **SQC-SAFE-10 — writes into a game ViWo already knows.** After extracting a game,
   `extract --workspace <game>\out` and `repack --out <game>\copy` both run. With a game path on
   the run, the guard compares only against that run's game, never `games.json`
   (`core/pipeline/guard.py` 32-40).
-- [ ] **SQC-SAFE-06 — cleanup ignores the workspace lock.** `sanitize <ws> --apply` runs while
+- [x] (1.40.2) **SQC-SAFE-06 — cleanup ignores the workspace lock.** `sanitize <ws> --apply` runs while
   another extraction holds `.extraction_metadata\lock` (a second `extract` is refused `busy`).
-- [ ] **SQC-CLEAN-03 — a stale plan is applied.** A file changed after planning; apply still
+- [x] (1.40.2) **SQC-CLEAN-03 — a stale plan is applied.** A file changed after planning; apply still
   trashed two files "as duplicates of" it.
-- [ ] **SQC-EXT-05 — the Ren'Py spare reader drops a hostile member silently.** With
+- [x] (1.40.2) **SQC-EXT-05 — the Ren'Py spare reader drops a hostile member silently.** With
   `--slot unarchive.rpa=unrpa,rpa-safe`, `../escape.txt` is dropped with no warning; the default
   reader says it.
-- [ ] **SQC-SEC-08 / SQC-CLI-10 — two servers on one port.** A second `viwo serve --port N`
+- [x] (1.40.2) **SQC-SEC-08 / SQC-CLI-10 — two servers on one port.** A second `viwo serve --port N`
   starts while the first listens: `QuietServer` keeps `allow_reuse_address`, which on Windows
   lets another process bind a port in use (`viwo/api/server.py` 235-248).
 

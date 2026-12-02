@@ -4,6 +4,30 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.40.2 (2026-12-02)
+Five safety defects the rebuilt SQC suite found (`todo.md` A1), each reproduced first, fixed and
+checked again.
+- **A game ViWo was given stays read-only whichever game a later run is about** (SQC-SAFE-10).
+  Extract, repack, patch, mod, capture, analysis, isolation, the merger's output, save-remaining,
+  workspace conversion, mod and diag zips, and every API route that writes refuse a target inside
+  any known game (remembered, a Steam/Epic/GOG install, a patched copy), with the same refusal as
+  a run without a game path. Re-using an existing patched copy still works. A workspace or copy
+  anywhere inside a Steam library is refused too, as it already was without a game path.
+- **Every CLI command that writes holds the workspace lock** (SQC-SAFE-06): cleanup apply and
+  undo, capture, analysis, patch sets, mods and repack answer `busy` and name the lock file while
+  another ViWo run holds it, as the server already did. Cleanup and repack plans only read, so
+  they run during a lock, in the UI too.
+- **Cleanup never acts on a reason that stopped being true** (SQC-CLEAN-03): when the file a
+  duplicate is "the same bytes as" changed or is gone since the scan, that duplicate is not
+  trashed, and the CLI, the API (`skipped`) and LAST CLEANUP say which action and which file; the
+  other actions apply and undo stays exact. A plan now notices a same-size edit too.
+- **An RPA archive with a member named out of the folder is not handed to unrpa** (SQC-EXT-05):
+  the tool writes every member where its name says (it wrote the file beside the destination), so
+  the slot fails over to the safe reader, which skips the member and says so.
+- **One server per port** (SQC-SEC-08, SQC-CLI-10): on Windows a second `viwo serve` on a port
+  in use now answers `cannot listen on ...`, exit 2, instead of listening beside the first
+  (`api/listen.py`: the socket is bound exclusively there).
+
 ## 1.40.0 (2026-11-23)
 - **Android packages, static arm only** (owner, 2026-11-23: "We can add APK support but not
   mobile runtime for viwo"; doc 13.9). New `android` plugin: `unarchive.apk` (a zip whose root

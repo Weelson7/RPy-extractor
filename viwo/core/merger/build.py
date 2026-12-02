@@ -12,6 +12,7 @@ from viwo.contracts.errors import ViwoError
 from viwo.contracts.types import ProgressEvent
 from viwo.core.context import core_context
 from viwo.core.curation.trash import trash_files
+from viwo.core.pipeline.guard import outside_games
 
 from .ffmpeg import FFMPEG, Timeline, filtergraph, probe
 from .media import AUDIO, PATTERNS, expand, list_entries, media_type
@@ -191,7 +192,9 @@ def _per_candidate(tg: Target, payload: dict, s: Settings) -> tuple:
 
 
 def build(rt, workdir: Path, outdir: Path, payload: dict, sink=None) -> dict:
-    """selectedPaths -> one output; selectedCandidates -> one output per candidate."""
+    """selectedPaths -> one output; selectedCandidates -> one output per candidate. The output
+    folder is never in a game the guard knows (doc 3.1)."""
+    outside_games(outdir, "merged output folder")
     tg, s = Target(rt, workdir, outdir, sink), Settings.from_payload(payload)
     if s.transition == "fade" and s.cross >= s.delay:
         raise ViwoError(

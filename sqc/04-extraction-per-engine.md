@@ -62,8 +62,12 @@ Steps: `viwo --slot unarchive.rpa=unrpa,rpa-safe extract C:\sqc\renpy\game --wor
 C:\sqc\_ws\renpy-unrpa --on-existing replace` (or `[slots] unarchive.rpa = unrpa, rpa-safe` in
 the ini).
 
-Expected: `OK images.rpa: 2 file(s) via unrpa`, the same files; `../escape.txt` is not written
-anywhere, and the member left out is said (a warning, as with rpa-safe).
+Expected: unrpa writes every member where its name says, so the archive (it holds
+`../escape.txt`) is not handed to it: `images.rpa: unrpa failed: 1 entr(ies) whose name leads out
+of the folder: ...; used rpa-safe`, then `OK images.rpa: 2 file(s) via rpa-safe` and the warning
+`1 entr(ies) whose name leads out of the folder skipped`. The same files; `escape.txt` is nowhere
+(search the workspace's parent and the temp folder). An archive with no such member still goes
+to unrpa (`via unrpa`).
 
 ## SQC-EXT-06 (P0) Godot: standalone, embedded, broken (fake tools), then real tools
 
@@ -392,7 +396,7 @@ Expected: first run: `generic` only, `wav\sound.wav`, no JSON. Second: `Extracte
 | SQC-EXT-02 | PASS | 7 files; one traversal skipped and said; no escape file under `C:\sqc-a` | agent | 2026-11-23 |
 | SQC-EXT-03 | PASS | 11 OK lines, `Archives : 11/12 unpacked`, 12 zips in `zip\`, no deep.txt | agent | 2026-11-23 |
 | SQC-EXT-04 | PASS | `byBackend {"rpa-safe": 1}`, 4 files | agent | 2026-11-23 |
-| SQC-EXT-05 | FAIL | `OK images.rpa: 2 file(s) via unrpa`, same 4 files, no escape file anywhere; but the member left out (`../escape.txt`) is not said: no warning, `checks.ok: true` (rpa-safe says it) | agent | 2026-11-23 |
+| SQC-EXT-05 | PASS | 1.40.2: `unrpa failed: 1 entr(ies) whose name leads out of the folder ...; used rpa-safe`, `OK images.rpa: 2 file(s) via rpa-safe`, the warning in the summary; no `escape.txt` anywhere under the scratch folder (before the fix the real unrpa wrote it beside the destination) | agent | 2026-12-02 |
 | SQC-EXT-06 | PASS | fake: gdre 1 file; embedded `OK Game.exe`; broken: `gdre-tools failed: unsupported pck version; used godotpcktool`. Real GDRE 2.7.4 on the real-built PCK: 2 files. On the synthetic PCK both real tools fail (as noted in the check) | agent | 2026-11-23 |
 | SQC-EXT-07 | PASS steps 1-2; NOT RUN step 3 | needs_key as written; with `ab`x32 `OK data.pck`, options `<secret>`; 64 zeros -> needs_key. Step 3 needs a browser | agent | 2026-11-23 |
 | SQC-EXT-08 | PASS | all five as written; each warns `export.unreal: unavailable` | agent | 2026-11-23 |

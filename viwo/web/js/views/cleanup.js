@@ -14,7 +14,7 @@ const RULES = {
   ...MORE_RULES,
 };
 const MEDIA = { image: /\.(png|jpe?g|gif|webp|bmp|avif)$/i, audio: /\.(ogg|mp3|wav|opus|flac|m4a|aac)$/i };
-const S = { groups: [], recipe: null, plan: null, sel: new Set(), applied: new Set(), done: null, busy: false, ws: null, files: null };
+const S = { groups: [], recipe: null, plan: null, sel: new Set(), applied: new Set(), done: null, busy: false, ws: null, files: null, applyErr: null };
 const el = {};
 const KEEP = 200; // moved entries remembered with the undo token
 
@@ -50,7 +50,7 @@ const store = (v) => pref(`cleanupUndo:${S.ws}`, v === undefined ? undefined : v
 
 function switchTo(path) {
   if (path === S.ws) return;
-  Object.assign(S, { ws: path, plan: null, files: null });
+  Object.assign(S, { ws: path, plan: null, files: null, applyErr: null });
   S.sel.clear();
   S.applied.clear();
   try { S.done = JSON.parse(store() || "null"); } catch { S.done = null; }
@@ -67,6 +67,7 @@ async function scan() {
   if (S.busy) return;
   if (S.done && !(await confirmBox("SCAN AGAIN", "A new scan drops the UNDO for the last cleanup. The files stay where they are now.", { ok: "SCAN" }))) return;
   S.busy = true;
+  S.applyErr = null;
   render();
   try {
     const plan = await asJob(() => api.sanitize("plan", { recipeId: S.recipe?.id }), (r) => `${fmtNum(r.findings.length)} FINDING(S)`);
@@ -105,7 +106,7 @@ function render() {
   S.groups = [];
   el.count.textContent = S.plan ? `${fmtNum(f.length)} FINDING(S)` : "";
   const warned = S.plan?.warnings?.length ? alert("warn", "THE RECIPE CANNOT ACT FULLY", ...S.plan.warnings) : null;
-  fill(el.find, warned, S.err ? errorBox(S.err, "SCAN FAILED", S.err.code === "busy" ? "A job is writing to this workspace. Scan again once it has finished." : "")
+  fill(el.find, warned, S.applyErr && S.plan ? errorBox(S.applyErr, "NOT APPLIED") : null, S.err ? errorBox(S.err, "SCAN FAILED")
     : !S.plan ? idle() : !f.length ? (S.plan.scanned ? empty("WORKSPACE IS CLEAN", `${fmtNum(S.plan.scanned)} files scanned. Nothing to clean.`,
       goBtn("#sort", `${code("sort")} SORT →`), goBtn("#merger", `${code("merger")} MAKE A VIDEO →`, "ghost")) : noFiles())
       : groups(f));
@@ -204,6 +205,7 @@ async function apply() {
   const idx = [...S.sel].sort((a, b) => a - b);
   if (!idx.length || !S.plan || S.busy) return;
   S.busy = true;
+  S.applyErr = null;
   bar();
   try {
     const res = await asJob(() => api.sanitize("apply", { planId: S.plan.planId, accept: idx }), (r) => `${fmtNum(r.applied)} APPLIED`);
@@ -215,12 +217,15 @@ async function apply() {
     S.sel.clear();
     const prev = S.done?.token === res.undoToken ? S.done : { applied: 0, failed: [], moved: [], more: 0 }; // one plan = one undo journal
     const moved = [...prev.moved, ...ok.map((i) => S.plan.findings[i]).map((x) => ({ a: x.action, p: x.path, to: made.get(x.path) || x.to || "" }))];
+    const held = res.skipped || []; // a file the action rests on changed since the scan
     S.done = { token: res.undoToken, applied: prev.applied + res.applied, failed: [...prev.failed, ...(res.failed || [])], at: Date.now(),
-      moved: moved.slice(0, KEEP), more: prev.more + Math.max(0, moved.length - KEEP) };
+      skipped: [...(prev.skipped || []), ...held], moved: moved.slice(0, KEEP), more: prev.more + Math.max(0, moved.length - KEEP) };
     store(S.done);
-    toast(`Cleanup applied: ${fmtNum(res.applied)} file(s) moved, renamed or copied.`, failed.size ? "warn" : "ok", failed.size ? `${failed.size} failed` : "UNDO is available.");
+    const why = [failed.size ? `${failed.size} failed` : "", held.length ? `${held.length} not applied: a file they rest on changed, scan again` : ""].filter(Boolean).join(" · ");
+    toast(`Cleanup applied: ${fmtNum(res.applied)} file(s) moved, renamed or copied.`, why ? "warn" : "ok", why || "UNDO is available.");
     emit("workspace");
   } catch (err) {
+    S.applyErr = err; // a box above the findings (busy: WORKSPACE BUSY + Open JOBS), kept until the next apply or scan
     toastErr(err, "Cleanup not applied: ");
   } finally { S.busy = false; render(); }
 }
@@ -248,13 +253,15 @@ function renderDone() {
   const d = S.done;
   if (!d) return fill(el.done);
   const count = (...a) => d.moved.filter((m) => a.includes(m.a)).length;
+  const held = d.skipped || [];
   fill(el.done, panel(`${code("cleanup")}.C`, "LAST CLEANUP", badge("UNDO AVAILABLE", "ok"),
     h("div", { class: "stats" }, stat("APPLIED", fmtNum(d.applied), new Date(d.at).toLocaleTimeString()),
       stat("TO TRASH", fmtNum(count("trash", "replace")), "recoverable"), stat("RENAMED", fmtNum(count("rename"))),
-      stat("COPIES", fmtNum(count("convert", "replace", "transcode")), "undo removes them"), stat("FAILED", fmtNum(d.failed.length))),
+      stat("COPIES", fmtNum(count("convert", "replace", "transcode")), "undo removes them"), stat("FAILED", fmtNum(d.failed.length)),
+      held.length ? stat("NOT APPLIED", fmtNum(held.length), "basis changed: scan again") : null),
     h("ol", { class: "moved mono" }, d.moved.map((m) => h("li", {}, h("b", {}, m.a.toUpperCase()), h("span", { title: m.p }, m.p),
       h("i", {}, m.a === "trash" ? "→ workspace trash" : `→ ${m.to}`))), d.more ? h("li", { class: "dim" }, `+${fmtNum(d.more)} more`) : null),
-    d.failed.length ? alert("warn", "NOT APPLIED", h("ul", {}, d.failed.map((x) => h("li", {}, x)))) : null,
+    d.failed.length || held.length ? alert("warn", "NOT APPLIED", h("ul", {}, [...held, ...d.failed].map((x) => h("li", {}, x)))) : null,
     h("div", { class: "row" }, btn("UNDO THIS CLEANUP", undo, "primary"), goBtn("#workspace", "SEE TRASH IN WORKSPACE →", "ghost")),
     h("p", { class: "note" }, "UNDO stays available until your next SCAN.")));
 }

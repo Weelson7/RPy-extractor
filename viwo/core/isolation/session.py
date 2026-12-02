@@ -18,6 +18,7 @@ from viwo.contracts.types import Outcome
 
 from .. import patchsets
 from ..context import core_context
+from ..pipeline.guard import outside_games
 from . import coldguest, guest, live, patching
 from .qemu_session import NAME
 
@@ -77,7 +78,9 @@ def _raise(outcome: Outcome, what: str):
 
 def start(rt, req: IsolateRequest, say=None):
     """Boot the target under a tier and leave it running. Returns (what to tell the user, the
-    session): the caller that owns the guest process keeps the session to watch or stop it."""
+    session): the caller that owns the guest process keeps the session to watch or stop it.
+    `.runtime/isolation/` never lands in a game the guard knows (doc 3.1)."""
+    outside_games(req.workspace, "workspace")
     if (running := _rejoin(rt, req.workspace, say, missing_ok=True)) is not None:
         running[0].release()
         raise ViwoError("busy", "a session already runs in this workspace", hint="isolate stop")

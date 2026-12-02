@@ -143,9 +143,12 @@ left, by cause:
 - Content search (doc 6.7) is tests-only: not yet run on a real game folder or workspace. It
   reads one file at a time (no worker pool: the matching holds the GIL); a UTF-16 needle also
   matches at odd offsets (raw bytes, no alignment rule); no accent folding in any-case text.
-- The game-folder guard without a game path (doc 3.1) knows the games ViWo was given, Steam
-  libraries, Epic and GOG installs and patched copies; a game ViWo was never given, from no
-  store with marks, is still out of its reach.
+- The game-folder guard (doc 3.1), with or without a game path, knows the games ViWo was given,
+  Steam libraries, Epic and GOG installs and patched copies; a game ViWo was never given, from
+  no store with marks, is still out of its reach. A patched copy or workspace inside a Steam
+  library (`steamapps\common\<x>-patched` beside the game) is refused like any other target
+  there; the server's own folders (`[server] workspace`, `merged`, `logs`, `temp`) are made at
+  start without the guard.
 - `memory_image` targets (doc 6.5): a full-memory minidump takes Ghidra long (a 14.6 MB dump
   of `ping.exe`: 47 min, 21,859 functions decompiled); a game's dump is far larger. Not yet
   run on a game's dump; the Linux `.mem` layout has no reader.

@@ -169,6 +169,9 @@ def sanitize(data: dict) -> str:
         done = data["applied"]
         for item in done.get("converted", ()):  # what each file became (doc 5.1)
             lines.append(f"{item['action']:<9} {item['path']} -> {', '.join(item['made'])}")
+        if done.get("skipped"):  # each one is a warning line too
+            n = len(done["skipped"])
+            lines.append(f"Not applied {n} action(s): a file they rest on changed since the scan")
         lines.append(f"Applied {done['applied']} action(s); undo with --undo {done['undoToken']}")
     return "\n".join(lines)
 

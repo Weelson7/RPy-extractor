@@ -12,6 +12,7 @@ from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 
 from .pipeline.collect import sha256
+from .pipeline.guard import outside_games
 from .workspace import claim, workspace_lock
 
 
@@ -48,6 +49,10 @@ def _refused(folder: Path) -> str:
         return f"not a folder: {folder}"
     if folder.parent == folder or folder.resolve() == Path.home().resolve():
         return "a drive root or the home folder is never converted"
+    try:  # its files move: never a game the guard knows (doc 3.1)
+        outside_games(folder, "folder to convert")
+    except ViwoError as exc:
+        return exc.message
     return ""
 
 

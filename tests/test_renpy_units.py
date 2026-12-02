@@ -113,6 +113,31 @@ def _ctx(root: Path, run, located=True):
     return SimpleNamespace(os=host, cancel=None, staging=root / "staging", log=lambda *a, **k: None)
 
 
+class UnrpaContainmentTests(unittest.TestCase):
+    def test_an_archive_with_a_member_named_out_of_the_folder_is_not_handed_to_unrpa(self) -> None:
+        from tests.test_renpy import make_rpa
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root, ran = Path(tmp), []
+
+            def run(argv, **k):
+                ran.append(argv)
+                return SimpleNamespace(ok=True, stderr="", stdout="")
+
+            (root / "u").mkdir()
+            bad = make_rpa(root / "bad.rpa", {"a.png": b"A", "../escape.txt": b"x"})
+            out = rpa.Unrpa().extract(bad, root / "u", _ctx(root, run))
+            self.assertEqual(out.kind, OutcomeKind.FAILED)  # so the slot fails over, and says so
+            self.assertIn("1 entr(ies) whose name leads out of the folder", out.error)
+            self.assertIn("rpa-safe", out.error)
+            self.assertEqual(ran, [])  # the tool never saw it
+            good = make_rpa(root / "good.rpa", {"a.png": b"A"})
+            self.assertTrue(rpa.Unrpa().extract(good, root / "u", _ctx(root, run)).ok)
+            self.assertEqual(len(ran), 1)
+            (root / "junk.rpa").write_bytes(b"RPA-3.0 zz zz\n")  # unreadable here: the tool's call
+            self.assertTrue(rpa.Unrpa().extract(root / "junk.rpa", root / "u", _ctx(root, run)).ok)
+
+
 class ProcessBackendTests(unittest.TestCase):
     def test_missing_tools_and_runs_that_wrote_nothing_are_named(self) -> None:
         from viwo.contracts.analysis import AnalysisTarget

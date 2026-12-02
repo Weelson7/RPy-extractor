@@ -160,6 +160,6 @@ nosniff`.
 | SQC-SEC-05 | PASS | 1.36.0+search+apk (unreleased) | `js/../css/base.css` answers 404 | agent | 2026-11-23 |
 | SQC-SEC-06 | PASS (step 1) / NOT RUN (step 2) | 1.36.0+search+apk (unreleased) | `evil.txt` found nowhere under the scratch homes, `third_party\repak\repak_cli\repak.exe` installed; step 2 is a real download: not allowed in this run | agent | 2026-11-23 |
 | SQC-SEC-07 | PASS | 1.36.0+search+apk (unreleased) | through the API with the fake Godot tools; the diag bundle not searched for the key (its `about.json` names the version) | agent | 2026-11-23 |
-| SQC-SEC-08 | FAIL (step 2) | 1.36.0+search+apk (unreleased) | step 1 PASS (`127.0.0.1:8192`, one pid). Step 2: the second `viwo serve --port 8192` printed `-> http://127.0.0.1:8192/` and both listened (`netstat`: two LISTENING pids on 8192): `viwo/api/server.py` 235-248, `QuietServer` keeps `allow_reuse_address`, which on Windows lets another process bind a port in use. Step 3 NOT RUN (no second machine) | agent | 2026-11-23 |
+| SQC-SEC-08 | PASS (steps 1-2) | 1.40.2 | step 1 `127.0.0.1:8193`, one pid. Step 2: the second `viwo serve --port 8193` answered `viwo: cannot listen on 127.0.0.1:8193: Only one usage of each socket address ... is normally permitted`, exit 2; `netstat` still showed one LISTENING pid. Step 3 NOT RUN (no second machine) | agent | 2026-12-02 |
 | SQC-SEC-09 | NOT RUN | 1.36.0+search+apk (unreleased) | the only venv here is shared with the main checkout | agent | 2026-11-23 |
 | SQC-SEC-10 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |

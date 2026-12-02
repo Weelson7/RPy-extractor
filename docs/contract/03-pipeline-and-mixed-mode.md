@@ -54,21 +54,32 @@ it or hold it (ViWo's temp folder may hold it). No marker switches it off: an in
 patched copy was copied over carries `.viwo-patched/` and is still the game. Every game the
 guard is given this way is **remembered** (`viwo-data/games.json`, beside the temp folder, the
 1000 most recent; a register that cannot be written is a warning in the log, never a failed
-run). Without a game (dump, trace, hook, profile and record take a process id; sanitize takes
-a workspace; `viwo unpack --out` and `viwo diff --out` take an output folder) the guard
-compares the folder with the games it knows without being told (`outside_games`), so a
+run). With or without a game the guard then compares the folder with the games it knows
+without being told (`outside_games`): a run's own game path never makes another game
+writable, so a game ViWo was given stays read-only whichever game a later run is about. A
 folder that is one, lies in one (a new or empty folder included) or holds one is refused
 whatever marker it carries: every remembered game; a Steam library (`steamapps` in the path,
 or held by the folder); an install whose root carries its store's marks (Epic's `.egstore/`,
 GOG's `goggame-*.info`), the folder itself or a parent; a patched copy, the folder itself or a
-parent. Then a folder holding files of its own that is no ViWo workspace is refused too (a
-game or the user's own files: ViWo cannot tell them apart). `diff --out` may hold its own two
-files from an earlier diff; `unpack --out` must be new or empty besides. What stays out of
-reach: a game ViWo was never given, from no store with marks, that is no patched copy. A
-remembered folder that is no game (a library root given as the game) is named in the refusal's
-hint with the register to remove it from. The API runs the same guard before it claims a
-workspace or takes the lock of a patched copy. A refusal is `refused` (CLI exit 3) and names
-the folder, why, and what to choose instead.
+parent. One exception: the target of a patched copy (repack, patch, mod apply, the runtime
+agents) may itself be a patched copy, which is reused or patched in place; its own marker, the
+store marks copied with the game and its own entry in the register (a copy extracted to check
+it is remembered) do not refuse it, but a folder inside it, or a workspace that is one, is
+refused. Without a game (dump, trace, hook, profile and record take a process id; sanitize
+takes a workspace; `viwo unpack --out` and `viwo diff --out` take an output folder) a folder
+holding files of its own that is no ViWo workspace is refused too (a game or the user's own
+files: ViWo cannot tell them apart). `diff --out` may hold its own two files from an earlier
+diff; `unpack --out` must be new or empty besides. The writers that take a target of their own
+run `outside_games` on it: the search report folder (doc 6.7), the isolation session's
+workspace (`.runtime/isolation/`, doc 11.8), the media merger's output folder, save-remaining's
+destination, a folder converted into a workspace (doc 4.3), a mod zip (doc 18) and the
+diagnostics zip; so does every API call that writes into the active workspace (trash, restore,
+delete, sort, cleanup), so a workspace made inside a game before it was known is not written
+either. What stays out of reach: a game ViWo was never given, from no store with marks, that is
+no patched copy. A remembered folder that is no game (a library root given as the game) is
+named in the refusal's hint with the register to remove it from. The API runs the same guard
+before it claims a workspace or takes the lock of a patched copy. A refusal is `refused` (CLI
+exit 3) and names the folder, why, and what to choose instead.
 
 ## 3.2 Request
 

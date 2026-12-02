@@ -206,7 +206,7 @@ Expected: `Diagnostics bundle written: C:\sqc\diag.zip (secrets stripped)`; memb
 | SQC-CLI-07 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-CLI-08 | NOT RUN | 1.36.0+search+apk (unreleased) | a real download: not allowed in this run (the refusal path ran in SQC-SEC-04) | agent | 2026-11-23 |
 | SQC-CLI-09 | PASS | 1.36.0+search+apk (unreleased) | contract line now `1.2` | agent | 2026-11-23 |
-| SQC-CLI-10 | FAIL | 1.36.0+search+apk (unreleased) | the second `viwo serve --port 8192 --no-browser` started (`-> http://127.0.0.1:8192/`) while the first listened; `netstat` showed two LISTENING pids on 8192 (see SQC-SEC-08) | agent | 2026-11-23 |
+| SQC-CLI-10 | PASS | 1.40.2 | the second `viwo serve --port 8193 --no-browser` answered `viwo: cannot listen on 127.0.0.1:8193: ...`, exit 2, while the first kept serving (see SQC-SEC-08) | agent | 2026-12-02 |
 | SQC-CLI-11 | BLOCKED | 1.36.0+search+apk (unreleased) | not on the tip: this worktree is at `v1.36.0` and `v1.37.0` exists. Step 1 `1.36.0`; step 2 `version: 1.36.0 is not past the latest tag v1.37.0...`, exit 1; step 3 `git describe` = `v1.36.0`; steps 4-5 NOT RUN (no commits or edits allowed here) | agent | 2026-11-23 |
 | SQC-CLI-12 | PASS | 1.36.0+search+apk (unreleased) | the fake tools' VERSION column reads `Traceback (mos...` (they do not answer a version probe) | agent | 2026-11-23 |
 | SQC-CLI-13 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |

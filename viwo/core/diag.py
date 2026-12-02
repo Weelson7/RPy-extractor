@@ -52,11 +52,13 @@ def _about(rt) -> dict:
 
 
 def bundle(rt, workspace: Path, out: Path | None = None) -> Path:
-    """Write the diagnostics zip and return its path (default: the logs folder)."""
+    """Write the diagnostics zip and return its path (default: the logs folder); never into a
+    game the guard knows (doc 3.1)."""
+    from .pipeline.guard import outside_games
     from .preflight import check
 
     logs = rt.config.server.logs
-    out = out or logs / f"viwo-diag-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+    out = outside_games(out or logs / f"viwo-diag-{time.strftime('%Y%m%d-%H%M%S')}.zip", "zip")
     out.parent.mkdir(parents=True, exist_ok=True)
     dump = lambda data: json.dumps(data, indent=2, default=str, sort_keys=True)  # noqa: E731
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

@@ -91,7 +91,8 @@ viwo/
     thirdparty.py, workers.py, preflight.py   pinned installer, worker tools, startup check
     downloads.py                       verified download, safe unzip/untar, folder swap
     scan_exclusions.py, indexes.py, diag.py   antivirus exclusions, per-game indexes, diagnostics
-  api/         server.py (token, JSON only, Host check, preview), peers.py (loopback, token
+  api/         server.py (token, JSON only, Host check, preview), listen.py (the listening
+               socket: alone on its port), peers.py (loopback, token
                comparison), ranges.py (byte ranges), routes.py (envelope routes),
                handlers*.py (legacy-shaped routes per area), app.py (jobs, locks, payloads),
                recording.py (the workflow recorder), plugin_assets.py (plugin UI modules)
@@ -102,7 +103,7 @@ viwo/
   cli.py       entry point; cli_args.py (arguments), cli_arms.py (arms), cli_check.py (slots
                --check, unpack --slot, analyze, diff), cli_extra.py (survey, sanitize, repack,
                install, config, indexes, diag), cli_dynamic.py, cli_patch.py, cli_search.py,
-               cli_format.py
+               cli_lock.py (the workspace lock of the writing commands), cli_format.py
 tools/         version.py, loc_count.py + caps_ini.py, coverage_check.py, notices.py,
                pin_python.py, integration_games.py, games_pass.ps1, deep_pass.py (+ deep_checks,
                deep_arms: every capability on one real game), presentation/ (frames, the
