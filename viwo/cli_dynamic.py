@@ -17,7 +17,8 @@ def runtime(rt, args, printer) -> Envelope:
     if getattr(args, "functions", None) is not None:  # a blank list is refused by the core
         given["functions"] = tuple(f.strip() for f in args.functions.split(",") if f.strip())
     req = RuntimeRequest(args.workspace, **given)
-    return Envelope.success(run(rt, args.command, req, printer))
+    done = run(rt, args.command, req, printer)
+    return Envelope.success(done, list(done.get("warnings") or ()))  # said in text mode too
 
 
 def capture(rt, args) -> Envelope:

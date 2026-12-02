@@ -19,6 +19,7 @@ from viwo.contracts.workspace import next_free
 
 from .. import thirdparty
 from ..pipeline.guard import guarded
+from ..steps import tell
 
 FRIDA = DependencySpec.of("frida-tools")
 
@@ -48,12 +49,12 @@ def run(rt, kind: str, req: RuntimeRequest, sink=None, cancel=None) -> dict:
     from .profile import profile
 
     runs = {
-        "dump": lambda: dump(rt, req.workspace, req.pid, req.name),
-        "trace": lambda: trace(rt, req, cancel),
+        "dump": lambda: dump(rt, req.workspace, req.pid, req.name, sink),
+        "trace": lambda: trace(rt, req, cancel, sink),
         "hook": lambda: hook(rt, req, sink, cancel),
         "agent": lambda: run_agent(rt, req, sink, cancel),
         "record": lambda: record(rt, req.workspace, req.seconds),
-        "profile": lambda: profile(rt, req, cancel),
+        "profile": lambda: profile(rt, req, cancel, sink),
     }
     guarded(game_of(req), req.workspace)  # before anything runs, records or waits
     return runs[kind]()
@@ -111,15 +112,18 @@ def resolve_pid(rt, pid: int = 0, image: str = "") -> int:
     return found[0]
 
 
-def dump(rt, workspace: Path, pid: int = 0, image: str = "") -> dict:
+def dump(rt, workspace: Path, pid: int = 0, image: str = "", sink=None) -> dict:
     _enabled(rt)
     pid = resolve_pid(rt, pid, image)
     out = run_dir(workspace, "dump", pid)
+    tell(sink, f"Dumping the memory of process {pid} into {out}", "dump")
     try:
         path = rt.os.dump_process(pid, out)
     except OSError as exc:
         raise ViwoError("failed", f"cannot dump process {pid}: {exc}") from exc
-    return {"pid": pid, "dump": str(path), "size": path.stat().st_size, "outputDir": str(out)}
+    size = path.stat().st_size
+    tell(sink, f"Dump written: {path.name}, {size >> 20:,} MB", "dump")
+    return {"pid": pid, "dump": str(path), "size": size, "outputDir": str(out)}
 
 
 def frida(rt, module: str) -> tuple[list[str], dict]:
@@ -130,7 +134,13 @@ def frida(rt, module: str) -> tuple[list[str], dict]:
     return [sys.executable, "-m", f"frida_tools.{module}"], {"PYTHONPATH": path}
 
 
-def trace(rt, req: RuntimeRequest, cancel=None) -> dict:
+EMPTY_TRACE = (
+    "the trace caught no call: Frida needs several seconds to attach, so a short run may end "
+    "before it listens, or the process did not call these functions; try more --seconds"
+)
+
+
+def trace(rt, req: RuntimeRequest, cancel=None, sink=None) -> dict:
     """frida-trace -p <pid> -i <function>... for `seconds`, its log in the workspace."""
     _enabled(rt)
     if not req.functions:  # frida-trace without -i traces nothing and writes no log
@@ -140,6 +150,8 @@ def trace(rt, req: RuntimeRequest, cancel=None) -> dict:
     argv, env = frida(rt, "tracer")
     argv += ["-p", str(pid), "-o", str(out / "trace.log")]
     argv += [arg for name in req.functions for arg in ("-i", name)]
+    named = ", ".join(req.functions)
+    tell(sink, f"Tracing {named} in process {pid} for {req.seconds:g} s (frida-trace)", "trace")
     result = rt.os.process.run(argv, cwd=out, timeout=req.seconds, cancel=cancel, env=env)
     log = out / "trace.log"
     if not log.is_file():
@@ -147,7 +159,12 @@ def trace(rt, req: RuntimeRequest, cancel=None) -> dict:
             "failed", "frida-trace wrote no log", hint=(result.stderr or result.stdout)[-300:]
         )
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
-    return {"pid": pid, "log": str(log), "events": len(lines), "outputDir": str(out)}
+    tell(sink, f"Trace ended: {len(lines):,} call(s) in {log.name}", "trace")
+    done = {"pid": pid, "log": str(log), "events": len(lines), "outputDir": str(out)}
+    if not lines:  # never silent: an empty log is said, with what usually causes it
+        tell(sink, EMPTY_TRACE, "trace", "warn")
+        done["warnings"] = [EMPTY_TRACE]
+    return done
 
 
 class FridaTrace(Backend):

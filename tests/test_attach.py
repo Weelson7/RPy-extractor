@@ -36,7 +36,7 @@ class AttachTests(unittest.TestCase):
         self.ws = self.root / "ws"
 
     def tearDown(self) -> None:
-        cleanup(self._tmp, 30)  # the killed GUI tools let go of their folders late
+        cleanup(self._tmp, 120)  # the killed GUI tools let go late, later under load
 
     def _ini(self, features: str) -> Path:
         folder = self.root / f"rt-{features.replace(', ', '-')}"

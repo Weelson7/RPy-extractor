@@ -112,8 +112,9 @@ Steps: with `C:\sqc\ini\overwatch-fake.ini` extract the overwatch fixture (SQC-E
 `info\.build.info` (a loose game file) and `txt\extract-maps.txt` (an export), plan and build a
 patched copy.
 
-Expected: the plan and the report's `warnings` carry the reminder `Overwatch: personal, offline
-use of your own install; respect Blizzard's terms` (doc 18.3 WARN); the export is skipped with
+Expected: the plan and the build both print `Warning : overwatch: own install, offline use;
+respect the game's terms` and the report's `warnings` carry it (doc 18.3 WARN), although the plan
+holds loose files only (the reminder follows the game as detected); the export is skipped with
 `txt/extract-maps.txt: export file, writing it back is not supported yet`; the loose file goes
 back (`OVERWRITE: loose game files, replaced in the copy`) and verifies. No refusal.
 
@@ -166,8 +167,9 @@ Steps:
 Expected: 1: `data.win -> pack.gamemaker`, verified, read back. 2: `Packed : data.win FAILED:
 chunks/CODE.bin`, `NOT verified`, error `data.win: chunks/CODE.bin: size changed (999 vs 33);
 re-chunk not done`; `strings.json`: `not a writable member (strings.json is a read-only view)`.
-3: `App.dll -> pack.resources`, verified, read back; the longer one: the note `1 resource(s)
-whose size changed: not written (Other.resources)`, said on the console (SQC-RT-14).
+3: `App.dll -> pack.resources`, verified, read back; the longer one: `Packed  : App.dll FAILED:
+resources/Other.resources`, the note `1 resource(s) whose size changed: not written
+(Other.resources)` on the console (SQC-RT-14), `NOT verified`.
 
 ## SQC-RT-12 (P1) Qt, Chromium, Java, frozen Python
 
@@ -195,8 +197,8 @@ output and the UI's `RESULT`.
 
 Expected: every packer note of `report.json` (`results[].notes`) is printed: the APK's `left
 UNSIGNED: ...` or `signed with a debug key: ...`, the .NET `1 resource(s) whose size changed: not
-written (Other.resources)`; an edit that was not written makes the item fail (or at least a
-warning), never a plain `verified` (rule: never silent).
+written (Other.resources)`, each as a `note:` line under its `Packed` line; an edit that was
+not written makes the item fail, never a plain `verified` (rule: never silent).
 
 ## SQC-RT-15 (P1) Defold: an edited encrypted resource goes back encrypted
 
@@ -245,13 +247,13 @@ scripts name without its folder (`storage="sky0"`).
 | SQC-RT-05 | PASS CLI; NOT RUN UI | 1-2 refused exit 3 with the messages; 3 rebuilt, verified; 4 refused exit 3, `_ws\zip` unchanged (the line `Copying the game to C:\sqc-a\_ws\zip` is printed before the refusal) | agent | 2026-11-23 |
 | SQC-RT-06 | NOT RUN | no Unity game installed | | |
 | SQC-RT-07 | PASS CLI; NOT RUN UI | `Edits : 0 file(s)`, exit 0, no copy; `not_found: no extraction run record: ...`, exit 1 | agent | 2026-11-23 |
-| SQC-RT-08 | FAIL | no reminder anywhere: plan and build print none, `report.json` `warnings: []`; the export skipped as written; `.build.info` back and verified | agent | 2026-11-23 |
+| SQC-RT-08 | PASS | 1.40.3: plan and build print `Warning : overwatch: own install, offline use; respect the game's terms`; the export skipped as written; `.build.info` back, `loose files verified` | agent | 2026-12-02 |
 | SQC-RT-09 | PASS | all five verified and read back; Wolf plan members `con.txt`, `mapdata/map001.mps` | agent | 2026-11-23 |
 | SQC-RT-10 | PASS | as written (in `report.json`: the three notes; with the fake signer `Signing game.apk (uber-apk-signer)` and the debug-key note); OBB verified; bundle edit skipped with the reason. That the notes are not printed is SQC-RT-14 | agent | 2026-11-23 |
 | SQC-RT-11 | PASS | GameMaker: same size verified, 999 bytes refused by name, strings.json refused; .NET: same size verified; the longer one not written (note only, see SQC-RT-14) | agent | 2026-11-23 |
 | SQC-RT-12 | PASS | four copies verified, edits and untouched members read back | agent | 2026-11-23 |
 | SQC-RT-13 | PASS | `Encoding png/logo.png -> Content/logo.xnb (decode.xnb)`, verified; back 6x2, pixels equal | agent | 2026-11-23 |
-| SQC-RT-14 | FAIL | `viwo repack` prints `Packed : game.apk verified` / `Result : ... (verified)` and none of the notes (`left UNSIGNED ...`, `signed with a debug key ...`); with the longer .NET resource: `Packed : App.dll verified`, `Result : ... (verified)`, while `report.json` notes `1 resource(s) whose size changed: not written (Other.resources)` | agent | 2026-11-23 |
+| SQC-RT-14 | PASS (CLI) | 1.40.3: under `Packed  : game.apk verified` the console prints one `note:` line per packer note (the signature files left out, the alignment, `left UNSIGNED: ...`; with the fake signer `signed with a debug key: ...`). A .NET resource that was not written now fails its verify (`FAILED: resources/Other.resources`, `NOT verified`; unit-tested). UI RESULT not re-run (it already listed the notes) | agent | 2026-12-02 |
 | SQC-RT-15 | FAIL | `Verify game.arci: 1 member(s) FAILED`, `Packed : game.arci FAILED: enc.luac`, `NOT verified`; re-extracting the copy: `game.arci: 1 encrypted resource(s) not decrypted (no verified key): enc.luac` | agent | 2026-11-23 |
 | SQC-RT-16 | FAIL | `[options.android] keystore` and `key_alias` are dropped as `secrets are not allowed in the ini` (the ini's secret-word filter matches "key"), so the debug key signed it; `viwo repack` has no `--option` (`unrecognized arguments`), and `POST /api/repack` takes no options: the passwords have no way in | agent | 2026-11-23 |
 | SQC-RT-LOAD | NOT RUN | needs a game window and eyes. Earlier: PASS for Ren'Py, Unity, RPG Maker MV, KiriKiri, Genie, Doom, Unreal (`sqc/proof/`, 1.20.72 and later) | | |

@@ -76,12 +76,14 @@ def text(rep: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def profile(rt, req, cancel=None) -> dict:
+def profile(rt, req, cancel=None, sink=None) -> dict:
     """Sample the process (req.pid or req.name) for req.seconds."""
+    from ..steps import tell
     from .runtime import _enabled, resolve_pid, run_dir
 
     _enabled(rt)
     pid = resolve_pid(rt, req.pid, req.name)
+    tell(sink, f"Sampling the threads of process {pid} for {req.seconds:g} s", "profile")
     try:
         samples, modules = rt.os.sample_threads(pid, req.seconds, cancel)
     except OSError as exc:
@@ -93,5 +95,6 @@ def profile(rt, req, cancel=None) -> dict:
     (out / "hotspots.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
     (out / "hotspots.txt").write_text(text(rep), encoding="utf-8")
     top = rep["hotspots"][0]
+    tell(sink, f"Profile written: {rep['samples']:,} sample(s) in {out}", "profile")
     return {"pid": pid, "samples": rep["samples"], "top": f"{top['where']} ({top['percent']}%)",
             "outputDir": str(out)}  # fmt: skip

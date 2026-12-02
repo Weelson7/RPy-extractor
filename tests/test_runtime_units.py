@@ -80,6 +80,8 @@ class RecorderTests(unittest.TestCase):
                 with self.assertRaises(ViwoError) as err:
                     audio.record(rt, Path(tmp) / "ws", 0.5)
             self.assertEqual(err.exception.code, "unavailable")
+            self.assertIn("could not load soundcard and numpy (", err.exception.message)
+            self.assertRegex(err.exception.message, r"\((No module named|import of) ")  # the cause
 
 
 class WorkerInstallTests(unittest.TestCase):
@@ -212,8 +214,15 @@ class DynamicRunTests(unittest.TestCase):
                     Path(argv[argv.index("-o") + 1]).write_text("event\n" * lines)
                     return SimpleNamespace(ok=True, stderr="", stdout="")
 
+                said = []
+                req = RuntimeRequest(Path(tmp) / "ws", pid=42, functions=funcs)
                 with mock.patch.object(rt.os.process, "run", run):
-                    done = trace(rt, RuntimeRequest(Path(tmp) / "ws", pid=42, functions=funcs))
+                    done = trace(rt, req, sink=lambda e: said.append((e.level, e.message)))
+                self.assertIn(f"Tracing {', '.join(funcs)} in process 42", said[0][1])
+                self.assertEqual(said[1][1], f"Trace ended: {lines} call(s) in trace.log")
+                empty = [m for level, m in said if level == "warn"]  # an empty trace is said
+                self.assertEqual(done.get("warnings", []), empty)
+                self.assertEqual(bool(empty), lines == 0)
                 argv, env = seen[0]
                 self.assertEqual(
                     [argv[i + 1] for i, a in enumerate(argv) if a == "-i"], list(funcs)

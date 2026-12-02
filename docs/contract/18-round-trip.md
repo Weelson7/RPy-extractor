@@ -62,7 +62,7 @@ write only into the marked patched copy.
 | Unity, Godot, RPG Maker, Genie, Doom, Electron, TaleWorlds, LÖVE, AGS, Defold, Wolf RPG, GameMaker, zip | not offered: the engine loads nothing over its container; the container is rewritten, and said (LÖVE reads loose files only from the game's save folder, outside the game and shared with it; GameMaker writes an edited member in place only when its size is unchanged) | the container rewritten |
 | Qt (`.rcc`), Chromium (`.pak`), frozen Python (PyInstaller exe), Java (jar) | not offered: the container is rewritten (doc 13.8) | the container rewritten |
 | Android (APK, OBB, bundle) | not offered: Android loads nothing over a package; it is rewritten and an APK re-signed (doc 13.9) | the package rewritten |
-| .NET (managed resources) | not offered: the resource is written back in place in the assembly; a size change is refused by name (the metadata offsets and PE layout are not rewritten) | the resource written in place |
+| .NET (managed resources) | not offered: the resource is written back in place in the assembly; a size change is refused by name (the metadata offsets and PE layout are not rewritten) and that item's verify fails: an edit that is not in the file is never reported `verified`. Every packer's notes are printed under its `Packed` line in the CLI and on its card in the UI | the resource written in place |
 | TyranoScript, loose game files | - | replaced in the copy (a file the game ships loose has no container; the TyranoScript engine reads its scenario and assets straight from disk) |
 
 **The way back of a decoded file.** The provenance origin names the decoder's backend and the

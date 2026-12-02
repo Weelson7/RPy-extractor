@@ -56,16 +56,16 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   or a worker folder).
 
 ### A3. Never-silent rule broken
-- [ ] **`record` hides its real cause.** It answers `unavailable: audio capture needs soundcard`
+- [x] (1.40.3) **`record` hides its real cause.** It answers `unavailable: audio capture needs soundcard`
   while `viwo slots` lists soundcard as found; the cause was a numpy import error.
-- [ ] **SQC-RT-14 — packer notes never reach the console.** "left UNSIGNED", "signed with a
+- [x] (1.40.3) **SQC-RT-14 — packer notes never reach the console.** "left UNSIGNED", "signed with a
   debug key" and ".NET resource whose size changed: not written" are in `report.json` only; the
   console says `verified`.
-- [ ] **SQC-RT-08 — no Overwatch reminder on repack.** Plan and build print none and
+- [x] (1.40.3) **SQC-RT-08 — no Overwatch reminder on repack.** Plan and build print none and
   `report.json` has `warnings: []` (doc 18.3 says every run carries it).
-- [ ] **SQC-SAFE-07 — temp left after a killed run.** A 1.0 GB staging folder under
+- [x] (1.40.3) **SQC-SAFE-07 — temp left after a killed run.** A 1.0 GB staging folder under
   `viwo-data\tmp\` stays after the next run and nothing mentions it.
-- [ ] **SQC-DYN-03 — an empty trace is not said, and dump/trace/profile show no progress.** An
+- [x] (1.40.3) **SQC-DYN-03 — an empty trace is not said, and dump/trace/profile show no progress.** An
   8 s trace answered `events: 0` with no warning; the three jobs write no log line at all.
 
 ### A4. UI

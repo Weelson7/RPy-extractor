@@ -51,10 +51,17 @@ def source_game(workspace: Path) -> Path:
     return Path(max(runs)[2])
 
 
-def _reminders(rt, items: list[PlanItem]) -> list[str]:
-    """Terms-of-service-sensitive plugins: a reminder, never a refusal (the user is responsible)."""
+def _reminders(rt, items: list[PlanItem], game: Path | None = None) -> list[str]:
+    """Terms-of-service-sensitive plugins: a reminder, never a refusal (the user is responsible).
+    Said for the game as detected, not only for the slots the plan uses: a plan of loose files
+    alone names no slot."""
+    from .capture import sensitive_plugins
+
     owners = {rt.slots[i.slot].owner for i in items if i.slot in rt.slots}
-    sensitive = [o for o in owners if o in rt.plugins and rt.plugins[o].manifest.tos_sensitive]
+    owners |= set(sensitive_plugins(rt, game)) if game is not None and game.is_dir() else set()
+    sensitive = sorted(
+        o for o in owners if o in rt.plugins and rt.plugins[o].manifest.tos_sensitive
+    )
     note = f"{', '.join(sensitive)}: own install, offline use; respect the game's terms"
     return [note] if sensitive else []
 
@@ -234,7 +241,7 @@ def repack(rt, workspace: Path, target: Path | None, sink=None, cancel=None, **h
         "edits": len(edits) + len({e.way.derived for e in back}),
         "plan": describe(items),
         "skipped": skipped + one_way,
-        "warnings": [*warnings, *_reminders(rt, items)],
+        "warnings": [*warnings, *_reminders(rt, items, game)],
         "context": record_context(rt),  # effective ini, bindings, tool versions (doc 12.3)
     }
     if not apply or not items:

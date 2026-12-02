@@ -76,6 +76,12 @@ class PlanTests(unittest.TestCase):
         item = roundtrip.PlanItem("x", "export.overwatch")
         self.assertIn("respect the game's terms", roundtrip._reminders(rt, [item])[0])
         self.assertEqual(roundtrip._reminders(rt, []), [])
+        with (  # a plan of loose files names no slot: the game as detected still gets it
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch("viwo.core.capture.sensitive_plugins", return_value=["overwatch"]),
+        ):
+            said = roundtrip._reminders(rt, [], Path(tmp))
+        self.assertEqual(said, ["overwatch: own install, offline use; respect the game's terms"])
 
 
 class ApplyTests(unittest.TestCase):

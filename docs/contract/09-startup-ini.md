@@ -104,6 +104,13 @@ temp      = viwo-data/tmp
 
 `profile` in the ini is informational; `--profile` applies a profile's plugin set.
 
+`[server] temp` holds one staging folder per running job (`viwo-<job>-*`), owned by the process
+that made it (its id in `<folder>.owner` beside it) and removed when the job ends. A job that was
+killed leaves its folder; the next extraction, capture or analysis removes every folder whose
+owner no longer runs and says so (`Removed the staging folder a stopped run left: <name> (<n>
+MB)`); a folder with no owner record is left alone until it has not changed for an hour
+(`core/staging.py`).
+
 ## 9.3 Boot sequence
 
 | # | Step | Failure behaviour |

@@ -92,6 +92,12 @@ class ErrorSurfaceTests(unittest.TestCase):
 
 
 class SlotsFormatTests(unittest.TestCase):
+    def test_repack_prints_every_packer_note(self) -> None:
+        result = {"container": "game.apk", "failed": [], "notes": ["left UNSIGNED: sign it"]}
+        data = {"game": "g", "edits": 1, "plan": [], "skipped": [], "warnings": []}
+        text = cli_format.repack({**data, "results": [result], "verified": True, "target": "t"})
+        self.assertIn("Packed  : game.apk verified\n          note: left UNSIGNED: sign it", text)
+
     def test_where_column(self) -> None:
         deps = [
             {

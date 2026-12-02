@@ -48,7 +48,7 @@ class ResourcesWriter(Packer):
         for member, source in members.items():
             name = member.replace("\\", "/").split("resources/", 1)[-1]
             data = source.read_bytes()
-            if name in found and len(data) == len(found.get(name, b"")) and found[name] != data:
+            if found.get(name) != data:  # not written (size changed, no such resource) too
                 bad.append(member)
         return bad
 

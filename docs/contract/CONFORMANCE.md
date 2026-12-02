@@ -338,6 +338,7 @@ and 6; `viwo attach` on a running game is still to be verified on real data (HAN
 | 11.2 D3 x64dbg on the game's own process (attached by pid, else its executable started), Cheat Engine table | implemented | `core/capture/handoffs.py`, `core/capture/attach.py`; `viwo attach`, `/api/runtime/attach`, RUNTIME |
 | 11.3 agent contract and core flow | implemented | `contracts/runtime.py`, `core/capture/agents.py` |
 | 11.4 job kinds and routes, capture steps, DIFF by hash | implemented | `api/handlers_capture.py`, `core/capture/__init__.py` |
+| 9.2 staging folders: one per job, owned by its process, the ones a killed run left removed by the next run and named | implemented | `core/staging.py` (`make`, `drop`, `sweep`); `tests/test_staging.py` |
 | 11.4 temporary antivirus exclusions | implemented | `core/scan_exclusions.py` |
 | 11.5 agents in a patched copy; pending-journal restore | implemented | `core/capture/agents.py`, `core/capture/journal.py` |
 | 11.6 network declarations, `VIWO_OFFLINE` | implemented | backend `network`, `core/capture/renderdoc.py` |

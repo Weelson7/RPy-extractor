@@ -17,6 +17,7 @@ from viwo.contracts.errors import ViwoError
 from viwo.contracts.slots import SlotDefinition
 from viwo.contracts.types import CancelToken
 
+from .. import staging
 from ..context import core_context
 from ..handoff import failure, launch, offered
 from ..pipeline.failover import run_with_failover
@@ -182,9 +183,8 @@ def analyze(rt, req: AnalysisRequest, sink=None, cancel: CancelToken | None = No
             f"{slot} has no available backend",
             hint=binding.reasons[0] if binding.reasons else "see `viwo slots`",
         )
-    rt.temp_root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=rt.temp_root, prefix="viwo-analyze-") as tmp:
-        scratch = Path(tmp)
+    scratch = staging.make(rt.temp_root, "viwo-analyze-", sink)
+    try:
         out = output_dir(req.workspace, binding.main, target.key)
         ctx = _context(rt, req, out, scratch, sink or (lambda e: None), cancel)
         with excluded(rt, (req.game, out, scratch), lambda m: ctx.log(m, "warn", "analyze")):
@@ -192,6 +192,8 @@ def analyze(rt, req: AnalysisRequest, sink=None, cancel: CancelToken | None = No
             outcome, used = run_with_failover(
                 binding, rt.backends, lambda b: b.analyze(inputs, ctx), into=out, cancel=cancel
             )
+    finally:
+        staging.drop(scratch)
     if not outcome.ok:
         raise failure(outcome, f"{slot} failed")
     if outcome.fallback:

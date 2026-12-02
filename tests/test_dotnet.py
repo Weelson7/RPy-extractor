@@ -123,6 +123,10 @@ class DotnetTests(unittest.TestCase):
             out = ResourcesWriter().pack(copy, {"resources/Other.resources": big}, CTX)
             self.assertEqual(out.files, 0)
             self.assertIn("Other.resources", " ".join(out.notes))
+            members = {"resources/Other.resources": big, "resources/Nope.resources": big}
+            self.assertEqual(  # an edit that is not in the file is not "verified"
+                ResourcesWriter().verify(copy, members, CTX), list(members)
+            )
 
 
 def _native_pe() -> bytes:

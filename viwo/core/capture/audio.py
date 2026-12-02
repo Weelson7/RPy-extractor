@@ -33,9 +33,8 @@ def record(rt, workspace: Path, seconds: float) -> dict:
         import numpy
         import soundcard
     except ImportError as exc:
-        raise ViwoError(
-            "unavailable", "audio capture needs soundcard", hint=SOUNDCARD.hint
-        ) from exc
+        why = f"audio capture could not load soundcard and numpy ({exc})"  # the cause, not a guess
+        raise ViwoError("unavailable", why, hint=SOUNDCARD.hint) from exc
     speaker = soundcard.default_speaker()
     loop = soundcard.get_microphone(id=str(speaker.name), include_loopback=True)
     with warnings.catch_warnings():  # "data discontinuity": a dropped buffer, not an error

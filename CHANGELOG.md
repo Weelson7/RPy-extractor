@@ -4,6 +4,27 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.40.3 (2026-12-02)
+Five places where ViWo did something and did not say it (`todo.md` A3; owner's rule: never
+silent).
+- **Packer notes reach the console** (SQC-RT-14): `viwo repack` prints one `note:` line per note
+  under its `Packed` line (an APK `left UNSIGNED` or `signed with a debug key`, the alignment, the
+  signature files left out). A .NET resource that was not written (its size changed) now fails
+  its verify: the item reads `FAILED`, the copy `NOT verified`, never a plain `verified`.
+- **The terms reminder on repack follows the game** (SQC-RT-08): a plan of loose files alone
+  names no slot, so the reminder for a terms-sensitive game was dropped; it is now said for the
+  game as detected, in the plan, the build and the report.
+- **A staging folder a killed run left is removed and named** (SQC-SAFE-07; `core/staging.py`):
+  each staging folder under `[server] temp` records its owning process beside it; the next
+  extraction, capture or analysis removes the ones whose owner is gone and says `Removed the
+  staging folder a stopped run left: <name> (<n> MB)`.
+- **An empty trace is said, and dump, trace and profile show progress** (SQC-DYN-03): a trace
+  that caught no call answers with a warning naming the usual cause (Frida needs several seconds
+  to attach); the three jobs write a start and an end line, so their job log is no longer empty.
+- **The audio recorder names the real failure**: `audio capture could not load soundcard and
+  numpy (<the import error>)` instead of "needs soundcard" when the package is there but does not
+  load.
+
 ## 1.40.2 (2026-12-02)
 Five safety defects the rebuilt SQC suite found (`todo.md` A1), each reproduced first, fixed and
 checked again.

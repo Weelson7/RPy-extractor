@@ -1,8 +1,6 @@
 """Stage runner (doc 3.1): prepare, probe, detect, unpack, export, collect, verify, report."""
 
 import json
-import shutil
-import tempfile
 import threading
 import time
 from dataclasses import dataclass, field, replace
@@ -15,6 +13,7 @@ from viwo.contracts.pipeline import ExtractionRequest, ExtractionResult
 from viwo.contracts.plugin import ExtractionContext
 from viwo.contracts.types import CancelToken, DetectionResult, ProgressEvent, ProgressSink
 
+from .. import staging
 from ..context import core_context, for_owner
 from ..records import record_context
 from ..scan_exclusions import excluded
@@ -107,14 +106,13 @@ def extract(
         precheck(target, request.on_existing, default_workspace)  # ask before announcing work
         tell(sink, f"Preparing workspace {target} ({request.on_existing.value})", "prepare")
         workspace = resolve_target(target, request.on_existing, default_workspace)
-        rt.temp_root.mkdir(parents=True, exist_ok=True)
-        work = Path(tempfile.mkdtemp(prefix=f"viwo-{job_id}-", dir=rt.temp_root))
+        work = staging.make(rt.temp_root, f"viwo-{job_id}-", sink)
         try:
             run = Run(rt, request, job_id, sink, cancel, game, work)
             with excluded(rt, (game, workspace, work), lambda m: run.log(m, "prepare", "warn")):
                 return _stages(run, workspace)
         finally:
-            shutil.rmtree(work, ignore_errors=True)
+            staging.drop(work)
 
 
 def _select(run: Run) -> tuple[str, ...]:

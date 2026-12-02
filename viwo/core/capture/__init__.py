@@ -12,6 +12,7 @@ from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 from viwo.contracts.slots import SlotDefinition
 
+from .. import staging
 from ..context import core_context
 from ..isolation.scylla import ScyllaDump
 from ..pipeline.collect import Source, collect, sha256
@@ -90,8 +91,7 @@ def _run(rt, req: CaptureRequest, known: set[str], sink, cancel) -> tuple:
     binding = rt.bindings.get("capture.gpu")
     if binding is None or not binding.bound:
         raise ViwoError("unavailable", "no capture backend", hint=RENDERDOCCMD.hint)
-    rt.temp_root.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="viwo-capture-", dir=rt.temp_root))
+    work = staging.make(rt.temp_root, "viwo-capture-", sink)
     try:
         ctx = core_context(rt, "capture", req.game, work, sink, cancel)
         ctx.staging.mkdir(parents=True)
@@ -114,7 +114,7 @@ def _run(rt, req: CaptureRequest, known: set[str], sink, cancel) -> tuple:
         origin = Source(ctx.staging, True, f"capture:{used}:{job}")
         return collect([origin], req.workspace, None, set(), ctx.cancel), used, job, len(same)
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        staging.drop(work)
 
 
 def capture(rt, req: CaptureRequest, sink=None, cancel=None) -> dict:
