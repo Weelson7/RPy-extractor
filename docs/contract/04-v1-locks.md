@@ -28,6 +28,7 @@ goes to the log); invalid JSON is 400.
 | patching | | `/api/patch` (T1 patch sets), `/api/mod` (T2 mod packages) |
 | analysis | `/api/analysis/targets?gamePath` | `/api/analysis/run`, `/api/analysis/open`, `/api/analysis/diff` |
 | search | | `/api/search` (doc 6.7) |
+| refs | | `/api/refs` (doc 6.10) |
 | report | | `/api/report` (doc 6.8) |
 | changes | | `/api/changes` (doc 6.9) |
 | dynamic | `/api/runtime/attach?gamePath` | `/api/capture/warnings`, `/api/capture`, `/api/runtime/dump`, `/api/runtime/trace`, `/api/runtime/hook`, `/api/runtime/profile`, `/api/runtime/agent`, `/api/runtime/record`, `/api/runtime/attach` |
@@ -109,7 +110,7 @@ onDemand}`; `category` is the owning plugin or `core`.
   .sanitizer/                plans and journals (doc 5)
   .analysis/<analyzer>/<target key>/    analyzer output (doc 6); .analysis/diff/<old>--<new>/
   .runtime/{dump,trace,audio,agent}/... dynamic-arm output (doc 11)
-  .search/<stamp>-<kind>.json  content search reports (doc 6.7)
+  .search/<stamp>-<kind>.json  content search reports (doc 6.7), `-refs`: references (6.10)
 ```
 
 - **Ownership:** ViWo clears or replaces content only inside a folder holding a marker it wrote.

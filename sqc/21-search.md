@@ -184,6 +184,28 @@ other entries of SQC-PAT-01); `viwo patch <repo>\Test-games\chocolate-doom\engin
 
 Expected: that entry `ready` at offset 507765 (`0x7bf75`, the hit's offset), `old 43`, `new 59`.
 
+## SQC-SE-13 (P1) From words to the instruction (`viwo refs`)
+
+Needs: any x64 Windows program whose code names a registry key or a settings key as a string
+(here Free Download Manager, `C:\Program Files\Softdeluxe\Free Download Manager\fdm.exe`).
+
+Steps:
+1. `viwo refs <fdm.exe> --text "CurrentVersion\Run"`.
+2. The same with `--value 0x2001f --to 0x20019 --workspace C:\sqc\_ws\refs`.
+3. `viwo refs <fdm.exe> --text MaxConnectionsPerServerLimit`.
+4. `viwo refs C:\Windows\win.ini --text fonts`.
+5. UI: SEARCH `CurrentVersion\Run` in `fdm.exe`, WHO USES IT on a hit, `0x2001f` in ONLY
+   CONSTANTS EQUAL TO, FIND, COPY PATCH.
+
+Expected: 1: the string `Software\Microsoft\Windows\CurrentVersion\Run` with a `code .text`
+reference (`lea rdx, [rip + ...]`) and the constants beside it, nearest first, each with a `patch`
+line and the first ones a `sig` line; progress lines on stderr name each string. 2: one constant,
+`mov r9d, 0x2001f  = 131103`, its patch `"original": "1f 00 02 00", "patched": "19 00 02 00"`,
+`Saved: ...\.search\<stamp>-refs.json`; the exe untouched. 3: the string listed as `nothing refers
+to it by address`, with the warning that such a string is reached by an index or an offset; exit
+0. 4: `invalid_request`: no PE or ELF image. 5: the same row as step 2, the entry on the
+clipboard.
+
 ## Results
 
 | ID | Result | Version | Notes | Tester | Date |
@@ -200,3 +222,4 @@ Expected: that entry `ready` at offset 507765 (`0x7bf75`, the hit's offset), `ol
 | SQC-SE-10 | PASS | 1.36.0+search+apk (unreleased) | run against a live server on port 8192; four `[FAILED]` lines seen | agent | 2026-11-23 |
 | SQC-SE-11 | PASS (but COPY PATCH) | 1.36.0+search+apk (unreleased) | headless Edge over CDP: steps 1-5 as written (the error toast checked after 6 s, not 10); COPY PATCH NOT RUN: a headless page has no focus (`Document is not focused`), needs a person | agent | 2026-11-23 |
 | SQC-SE-12 | PASS | 1.36.0+search+apk (unreleased) | `ready`, offset 507765 | agent | 2026-11-23 |
+| SQC-SE-13 | PASS steps 1-4; NOT RUN step 5 | 1.44.0 | Free Download Manager 6.33.2 `fdm.exe` (10.5 MB, sha256 unchanged after): step 1 in under 1 s, 2 references, 12 constants; step 2 `mov r9d, 0x2001f`, `sig 41 B9 1F 00 02 00 45 33 C0 48 8D 15 at 2`; step 3 one string (a Qt meta-object name), 0 references, exit 0; step 4 exit 2; the panel not opened in a browser (the UI lint and smoke tests pass) | agent | 2026-12-02 |

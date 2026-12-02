@@ -4,6 +4,23 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.44.0 (2026-12-02)
+A fourth capability gap parked in `todo.md` (section C).
+- **From words to the instruction** (doc 6.10; `core/refs.py`, `refs_code.py`, `refs_image.py`):
+  `viwo refs FILE --text "the words"` finds, in one executable that is only read, the strings
+  holding the words (UTF-8, UTF-16LE), every place that refers to one of them by address (a
+  stored pointer, an x64 RIP-relative operand, also through one pointer in between), the
+  instruction there, and the constants in the instructions around it, nearest first. Each
+  constant is a patch set entry (`file`, `offset`, `original`) with its unique AOB signature;
+  `--value 20` keeps only the constants that hold the setting's present value and `--to 128`
+  fills in `patched`, or says why 128 does not fit that instruction (a one-byte constant the
+  CPU widens with its sign). `--at OFFSET` starts from a file offset (a search hit, a global)
+  instead of words. PE and ELF files, x86 and x64 code; ARM code is said not to be read. The
+  same through `POST /api/refs` and WHO USES IT on every hit of SEARCH.
+- A string nothing refers to by address (a Qt meta-object name, a string built at run time) is
+  listed with that reason instead of an empty answer.
+- `viwo changes`: the `action` argument has its help text.
+
 ## 1.43.0 (2026-12-02)
 A third capability gap parked in `todo.md` (section C).
 - **What changed** (doc 6.9; `core/changes.py`, `core/changes_registry.py`): "change it in the

@@ -130,7 +130,11 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   file/key/offset that holds it. `viwo diff` only compares two static game versions, not an action.
 
 ### "Patch it and keep it working"
-- **[File-medium] Intent -> location last mile.** Tie a user's words ("the connection limit") to
+- [ ] Inside it, open: a name held in a framework's own table has no address to follow. Free
+  Download Manager's `MaxConnectionsPerServerLimit` is a Qt meta-object property name; by hand
+  (2026-12-02) its tables lead to the getter (`mov eax, 0xff; ret` at file offset 0x42df0 of
+  6.33.2). Build that Qt route (name -> property -> accessor) in the `qt` plugin.
+- [x] (1.44.0) **[File-medium] Intent -> location last mile.** Tie a user's words ("the connection limit") to
   the actual constant/instruction via string-xref (the analysis arm) feeding `patch.sig`. The
   machinery exists (`patch.bytes`/`patch.sig`/disasm); the glue from a name to the immediate is
   manual (the FDM last step). Analysis-heavy.

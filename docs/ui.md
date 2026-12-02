@@ -192,6 +192,11 @@ since the scan (the report's `skipped`, doc 5.2) stays unticked and unapplied in
 toast says how many, and LAST CLEANUP counts it under NOT APPLIED and lists its line with the
 failures in the NOT APPLIED box.
 
+SEARCH > WHO USES IT (doc 6.10), on every hit: the code that refers to the hit's string (a
+text hit) or bytes (any other), and the constants in the instructions beside it. ONLY CONSTANTS
+EQUAL TO keeps the ones holding the setting's present value, CHANGE THEM TO fills in the patch
+entry; COPY PATCH copies it (the AOB form when a unique signature was found).
+
 Spacing between buttons is `base.css`'s, never a view's: buttons in a `.row` keep its gap, and a
 row of buttons right after a note, a field, a table or another row inside a panel body, a
 notice or a plain block stands 14 px clear of it (a flex or grid container keeps its own gap).

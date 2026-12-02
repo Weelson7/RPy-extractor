@@ -140,6 +140,10 @@ left, by cause:
   read but not repacked. No Python or Java class decompiler is pinned (bytecode only). Free
   Download Manager's connection cap is native (the `MaxConnectionsPerServerLimit` setting), so
   the full proof is a `patch.bytes` binary patch located with the disassembler (not run here).
+- From words to the instruction (doc 6.10): tests on hand-built PE/ELF files, and run on Free
+  Download Manager's `fdm.exe` (a registry-key string led to the `RegOpenKeyEx` arguments
+  beside it). Its `MaxConnectionsPerServerLimit` is a Qt meta-object name: nothing refers to it
+  by address, so that setting still needs the Qt route (property name to accessor), not built.
 - What changed (doc 6.9) is tests-only: folders and a real registry key of the test's own;
   never yet used on a real program's setting (the Free Download Manager proof is the first).
 - The workspace report (doc 6.8) and patch sets after a game update (doc 18.8 UPDATE) are

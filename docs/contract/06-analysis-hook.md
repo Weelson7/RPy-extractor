@@ -230,3 +230,28 @@ Surfaces: `viwo changes snap NAME --workspace W [--folder DIR]... [--registry KE
 [--keep-mb N]`, `viwo changes diff NAME --workspace W`, `viwo changes list --workspace W` (doc
 12.4); `POST /api/changes {action: snap|diff|list, name, folders, registry, keepMb?}` on the
 active workspace; RUNTIME > WHAT CHANGED.
+
+## 6.10 From words to the instruction
+
+The last step between "the connection limit" and the bytes that hold it (`viwo/core/refs.py`,
+`refs_code.py`, `refs_image.py`). Content search (6.7) finds the words; this finds the code that
+uses them and the constants beside that code. One executable, only read.
+
+| Step | What happens |
+|------|--------------|
+| IMAGE | the file's layout: which bytes load at which address and which are code. PE (x64, x86, ARM) and little-endian ELF (32/64-bit) are read; an x64 PE also gives its functions' bounds (the exception table). Any other file answers `invalid_request` |
+| STRINGS | every string holding the words, any case, as UTF-8 and UTF-16LE (at most 20 occurrences, said beyond). Code refers to a string's first byte, so each occurrence is tried from the start of the plain-ASCII run before it, from the start of the run of any characters before it, and from the words themselves. `--at OFFSET` starts from a file offset instead (a search hit, a global) |
+| REFERENCES | every place that addresses the target: the address stored as a pointer (4 or 8 bytes), an x64 RIP-relative displacement (found by exact arithmetic over the code, not by disassembling it all), in a 64-bit file also the address's lower 4 bytes inside code (kept only when the instruction there is read and points at it). A pointer found in data is followed once: the code that reads that pointer is listed too (`via`). At most 50 per target, said beyond |
+| INSTRUCTION | capstone (BSD, the pinned Python package of `patch.bytes`) reads the instruction at each code reference: from the function's start when the file lists its functions, else from up to 192 bytes before it. A place where no instruction read points at the target is listed as `unread` (data inside code, or a chance match) |
+| CONSTANTS | the constants (immediates) of the instructions within `--window` (default 40) each side, jump and call targets left out, nearest first: offset, size, value, the instruction, and a **patch set entry** (`file`, `offset`, `original`; doc 18.8). `--value N` keeps only the constants equal to N (without it the nearest 12 per reference, the rest counted). `--to M` fills in `patched`, or says why M does not fit: a one-byte constant the CPU widens with its sign holds -128..127 |
+| SIGNATURE | for the first 12 constants, the unique AOB pattern from the instruction's first byte (`patch.sig`), so the entry survives the next version |
+
+Never silent: ARM code is not read (pointers only, said); without capstone references are still
+found and listed without their instructions (said, with the install hint); a file that lists no
+functions is said; strings nothing refers to by address are listed with the reason (reached by
+an index or an offset, as a Qt meta-object's names, or put together at run time); every cap
+reached is said. The report is saved as `<workspace>/.search/<stamp>-refs.json`.
+
+Surfaces: `viwo refs FILE (--text S | --at OFFSET) [--value N] [--to M] [--window N]
+[--workspace W]` (doc 12.4); `POST /api/refs {target, file?, text | at, value?, to?, window?}`
+on the active workspace; SEARCH > WHO USES IT on every hit.

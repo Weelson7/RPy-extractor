@@ -28,8 +28,11 @@ from .cli_guides import runbook, workbook
 from .cli_isolate import isolate
 from .cli_lock import held
 from .cli_patch import mod, patch
+from .cli_refs import refs
 from .cli_report import report
 from .cli_search import search
+
+LONG = (runtime, patch, mod, isolate, search, changes, refs)
 
 
 def replay_request(
@@ -162,7 +165,7 @@ def _analyze(rt, args) -> Envelope:
 def workspace_command(rt, args) -> Envelope:
     """One of the TOOLS commands (below)."""
     handler = TOOLS[args.command]
-    if handler in (runtime, patch, mod, isolate, search, changes):  # long runs: progress on stderr
+    if handler in LONG:  # long runs: progress on stderr
         return handler(rt, args, event_printer(args))
     return handler(rt, args)
 
@@ -282,6 +285,7 @@ TOOLS = {  # the tool commands (the dynamic and patching arms, survey, analyze, 
     "sanitize": _sanitize,
     "survey": _survey,
     "search": search,
+    "refs": refs,
     "report": report,
     "changes": changes,
     "capture": capture,

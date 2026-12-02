@@ -105,6 +105,7 @@ export const api = {
   openHandoff: (body) => v1("POST", "/api/analysis/open", body),
   diffAnalyses: (old, newer) => v1("POST", "/api/analysis/diff", { old, new: newer }),
   search: (body) => v1("POST", "/api/search", body),
+  refs: (body) => v1("POST", "/api/refs", body),
   report: () => v1("POST", "/api/report", {}),
   changes: (body) => v1("POST", "/api/changes", body),
   settings: () => v1("GET", "/api/settings"),

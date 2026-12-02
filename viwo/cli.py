@@ -6,7 +6,16 @@ import json
 import os
 import sys
 
-from viwo import cli_args, cli_arms, cli_changes, cli_format, cli_isolate, cli_report, cli_search
+from viwo import (
+    cli_args,
+    cli_arms,
+    cli_changes,
+    cli_format,
+    cli_isolate,
+    cli_refs,
+    cli_report,
+    cli_search,
+)
 from viwo.cli_boot import boot_for_cli, boot_from, global_flags
 from viwo.cli_check import slots_check, unpack_forced
 from viwo.cli_extra import (
@@ -51,6 +60,7 @@ def _parser(rt=None) -> argparse.ArgumentParser:
 
     cli_args.core_commands(command)
     cli_search.search_command(command)  # the static arm's content search (doc 6.7)
+    cli_refs.refs_command(command)  # from a string to the code that uses it (doc 6.10)
     cli_report.report_command(command)  # what a workspace's extraction found (doc 6.8)
     cli_changes.changes_command(command)  # what an app changed between two looks (doc 6.9)
     sv = command("serve", "start the web UI (host/port from [server] in the ini)")
@@ -232,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if envelope.ok else EXIT.get(envelope.error["code"], 1)
 
 
-OWN_TEXT = {"report": cli_report.text, "changes": cli_changes.text}
+OWN_TEXT = {"report": cli_report.text, "changes": cli_changes.text, "refs": cli_refs.text}
 
 
 def _formatter(args):

@@ -6,6 +6,7 @@ import { h, fill, btn, panel, badge, viewHead, toast, toastErr, pref, emit, bus,
 import { currentGame } from "../game.js";
 import { jobProgress } from "../progress.js";
 import { registerView, code } from "../registry.js";
+import { refsPanel } from "./refs.js";
 
 const S = { kind: pref("seKind") || "text", running: false, ws: "", icase: pref("seCase") === "1" };
 const el = {};
@@ -29,6 +30,7 @@ function mount(root) {
   el.widthRow = h("div", {}, h("label", { class: "lbl", for: "se-widths" }, "INTEGER WIDTHS IN BYTES (ADD 1 FOR SINGLE BYTES: FOUND NEARLY EVERYWHERE)"), h("div", { class: "row" }, el.widths));
   el.progHost = h("div", {});
   el.result = h("div", {});
+  el.refs = h("div", {});
   el.sum = h("div", { class: "ab-sum mono" });
   el.why = h("span", { class: "ab-why" });
   el.cancel = btn("CANCEL", () => el.prog?.cancel(), "ghost", { hidden: true });
@@ -50,7 +52,7 @@ function mount(root) {
           el.valueLbl, h("div", { class: "row" }, el.value), el.caseRow, el.widthRow,
           h("label", { class: "lbl", for: "se-max" }, "AT MOST, OVERALL AND PER FILE (SAID WHEN REACHED)"),
           h("div", { class: "row" }, el.maxHits, el.perFile))),
-      h("div", { class: "col" }, el.progHost, el.result)),
+      h("div", { class: "col" }, el.progHost, el.result, el.refs)),
     h("div", { class: "actionbar" }, el.sum, el.why, el.cancel, el.go));
   bus.addEventListener("wspath", (e) => { S.ws = e.detail.path || ""; el.wsNote.textContent = S.ws || "—"; });
   for (const field of [el.target, el.value]) field.addEventListener("input", bar);
@@ -91,6 +93,7 @@ async function run() {
   el.prog = jobProgress("search", { logClass: "mini", onStatus: (t) => { if (S.running && t) el.sum.textContent = t; } });
   fill(el.progHost, panel(`${code("search")}.C`, "RUN", null, el.prog.el));
   fill(el.result);
+  fill(el.refs);
   await el.prog.start();
   try {
     const res = await api.search({ target, kind: S.kind, value, ignoreCase: S.icase, widths: el.widths.value.trim(),
@@ -123,6 +126,13 @@ async function copyPatch(x) {
   } catch (err) { toastErr(err, "copy failed: "); }
 }
 
+/** From a hit to the code that uses it: a text hit by its words, any other by its offset. */
+function who(res, x) {
+  const what = res.query.kind === "text" ? { text: res.query.value } : { at: x.offset };
+  fill(el.refs, refsPanel(code("search"), { target: res.target, file: x.file, ...what }));
+  el.refs.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 function results(res) {
   const q = res.query;
   const rows = res.hits.map((x) => ({
@@ -131,7 +141,8 @@ function results(res) {
     enc: badge(x.encoding, ""),
     where: x.section !== undefined && x.section !== null ? h("span", { class: "mono" }, `${x.section} · RVA ${hex(x.rva)} · VA ${hex(x.va)}`) : "—",
     bytes: h("span", { class: "mono path" }, x.before, " [", h("b", {}, x.match), "] ", x.after),
-    act: btn("COPY PATCH", () => copyPatch(x), "sm ghost", { title: x.signature?.pattern ? `signature ${x.signature.pattern}` : "offset form (no unique signature)" }),
+    act: h("div", { class: "row" }, btn("COPY PATCH", () => copyPatch(x), "sm ghost", { title: x.signature?.pattern ? `signature ${x.signature.pattern}` : "offset form (no unique signature)" }),
+      btn("WHO USES IT", () => who(res, x), "sm ghost", { title: "the code that refers to this, and the constants beside it (an exe, dll or so)" })),
   }));
   return panel(`${code("search")}.D`, "HITS", badge(`${fmtNum(res.hitCount)} IN ${fmtNum(res.filesWithHits)} FILE(S)`, res.hitCount ? "ok" : "mute"),
     kv("SEARCHED", h("span", { class: "mono" }, `${fmtNum(res.searched)} of ${fmtNum(res.files)} file(s), ${fmtNum(res.bytes)} bytes, ${res.seconds} s`)),

@@ -10,6 +10,7 @@ from viwo.core.search_query import build
 from viwo.core.steps import tell
 
 from .app import App, failure, path_param
+from .handlers_refs import references
 
 CAPS = (("perFile", 100), ("maxHits", 1000), ("context", 16), ("signatures", 8))
 
@@ -51,4 +52,7 @@ def run_search(app: App, d: dict) -> dict:
     return app.job("search", run, {"workspace": folder, "game": target})
 
 
-SEARCH_POST: dict[str, Callable[[App, dict], Any]] = {"/api/search": run_search}
+SEARCH_POST: dict[str, Callable[[App, dict], Any]] = {
+    "/api/search": run_search,
+    "/api/refs": references,
+}
