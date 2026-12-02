@@ -157,6 +157,7 @@ class NativeTests(unittest.TestCase):
 
         self.assertTrue(WindowsOS.pid_alive(os.getpid()))
         self.assertFalse(WindowsOS.pid_alive(0x7FFFFFF0))  # no such process
+        self.assertFalse(WindowsOS.pid_alive(0) or WindowsOS.pid_alive(-1))  # no record means it
         self.assertTrue(WindowsOS()._ps("$PSVersionTable.PSVersion.Major").stdout.strip().isdigit())
         system = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "kernel32.dll"
         self.assertTrue(hasattr(windows._load_native(system), "GetTickCount"))

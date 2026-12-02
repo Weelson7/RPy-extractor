@@ -46,7 +46,8 @@ def run_with_failover(
         if used and cancel is not None and cancel.cancelled:
             break
         if used:
-            failed = f"{used} {last.kind.value}: {last.error or 'no reason given'}"
+            why = " ".join((last.error or "no reason given").split())  # a tool's line breaks
+            failed = f"{used} {last.kind.value}: {why}"
         if into is not None:
             fresh(into)
         used = backend_id

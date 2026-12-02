@@ -25,7 +25,8 @@ class VersionSchemeTests(unittest.TestCase):
         self.assertEqual(version_tool.current(), viwo.__version__)
         self.assertTrue(re.fullmatch(r"\d+\.\d+\.\d+", viwo.__version__))
         notes = (ROOT / "docs" / "release-notes.md").read_text(encoding="utf-8")
-        self.assertIn(viwo.__version__.split(".")[0] + ".", notes.splitlines()[0])
+        self.assertEqual(notes.splitlines()[0], f"## ViWo (Vidya Wormhole) {viwo.__version__}")
+        self.assertEqual(version_tool.read(version_tool.NOTES), viwo.__version__)  # bumped with it
 
 
 if __name__ == "__main__":

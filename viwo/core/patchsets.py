@@ -218,8 +218,8 @@ def apply(rt, game: Path, set_path: Path, target: Path, say=None) -> dict:
         if result["status"] == "ready":
             result["written"] = write(target, patch, result)
     report["verified"] = all(r.get("written", True) for r in report["results"])
-    name = Path(set_path).name.removesuffix(".json")
-    export(game, patch_set, report, target / MARKER, name.removesuffix(".patch"))
+    name = Path(set_path).name.removesuffix(".json").removesuffix(".patch")
+    export(game, patch_set, report, target / MARKER, name)
     write_atomic(target / MARKER / f"{name}.report.json", json.dumps(report, indent=2))
     shutil.copy2(set_path, target / MARKER / Path(set_path).name)  # the set travels with the copy
     tell(say, f"Patched copy ready: {len(report['results'])} patch(es)", "patch")

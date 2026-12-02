@@ -71,6 +71,7 @@ def slots_check(data: dict) -> str:
 
 def info(data: dict) -> str:
     head = [
+        f"ViWo     : {data.get('version', '')}",
         f"OS layer : {data['os']}",
         f"Startup  : {data['ini']}",
         f"Plugins  : {', '.join(data['plugins'])}",

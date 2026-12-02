@@ -210,7 +210,7 @@ Expected: `Diagnostics bundle written: C:\sqc\diag.zip (secrets stripped)`; memb
 | SQC-CLI-11 | BLOCKED | 1.36.0+search+apk (unreleased) | not on the tip: this worktree is at `v1.36.0` and `v1.37.0` exists. Step 1 `1.36.0`; step 2 `version: 1.36.0 is not past the latest tag v1.37.0...`, exit 1; step 3 `git describe` = `v1.36.0`; steps 4-5 NOT RUN (no commits or edits allowed here) | agent | 2026-11-23 |
 | SQC-CLI-12 | PASS | 1.36.0+search+apk (unreleased) | the fake tools' VERSION column reads `Traceback (mos...` (they do not answer a version probe) | agent | 2026-11-23 |
 | SQC-CLI-13 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
-| SQC-CLI-14 | PASS | 1.36.0+search+apk (unreleased) | fixture: `Time: 0 s: ` ends on a dangling colon; Freedoom as written; `Collected 4100 file(s)` has no thousands separator where the other counts have one. JOBS and the console not looked at | agent | 2026-11-23 |
+| SQC-CLI-14 | PASS | 1.41.1 | as on 2026-11-23; the two blemishes are gone: a run whose stages all took under a second ends `Time: 0 s` (no dangling colon), and counts read `Collected 4,100 file(s)` (unit level, not re-run on Freedoom) | agent | 2026-12-02 |
 | SQC-CLI-15 | PASS (fixture) / NOT RUN (IL2CPP) | 1.36.0+search+apk (unreleased) | no Unity game here | agent | 2026-11-23 |
 | SQC-CLI-16 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-CLI-17 | PASS | 1.36.0+search+apk (unreleased) | `tests.test_sealed` OK (1 test) | agent | 2026-11-23 |

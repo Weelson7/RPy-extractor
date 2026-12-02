@@ -104,7 +104,7 @@ def run_agent(rt, req: RuntimeRequest, sink=None, cancel=None) -> dict:
     warnings = [] if done else _unfinished(agent.backend_id, found, req, ctx)
     out = runtime_dir(req.workspace, "agent", agent.backend_id, game=req.game)
     files = [Path(shutil.copy2(f, out / f.name)) for f in found]
-    ctx.log(f"Collected {len(files)} file(s) into {out}", stage="agent")
+    ctx.log(f"Collected {len(files):,} file(s) into {out}", stage="agent")
     return {
         "agent": agent.backend_id,
         "finished": done,

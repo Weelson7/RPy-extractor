@@ -401,7 +401,7 @@ Expected: first run: `generic` only, `wav\sound.wav`, no JSON. Second: `Extracte
 | SQC-EXT-06 | PASS | fake: gdre 1 file; embedded `OK Game.exe`; broken: `gdre-tools failed: unsupported pck version; used godotpcktool`. Real GDRE 2.7.4 on the real-built PCK: 2 files. On the synthetic PCK both real tools fail (as noted in the check) | agent | 2026-11-23 |
 | SQC-EXT-07 | PASS steps 1-2; NOT RUN step 3 | needs_key as written; with `ab`x32 `OK data.pck`, options `<secret>`; 64 zeros -> needs_key. Step 3 needs a browser | agent | 2026-11-23 |
 | SQC-EXT-08 | PASS | all five as written; each warns `export.unreal: unavailable` | agent | 2026-11-23 |
-| SQC-EXT-09 | PASS | real repak 0.2.3: 2 files from the real-built pak, the export warning. On the synthetic pak real repak fails and ViWo reports `needs_key: agic of 0x0 instead of 0x5a6f12e1 ... (possibly missing --aes-key?)`: a missing key for an unencrypted pak, and the message's first characters cut (see report) | agent | 2026-11-23 |
+| SQC-EXT-09 | PASS | real repak 0.2.3: 2 files from the real-built pak, the export warning (2026-11-23). 1.41.1: a pak the tool cannot read, whose footer says its index is not encrypted, is now `failed` (the tool's "possibly missing --aes-key?" is its guess), and the message is cut at a word; unit-tested, the real tool not re-run | agent | 2026-12-02 |
 | SQC-EXT-10 | PASS | 13 files; with raw lumps 20 (10 lmp) | agent | 2026-11-23 |
 | SQC-EXT-11 | PASS | xp, vxace (traversal said), mv `exported 2`; no key in records | agent | 2026-11-23 |
 | SQC-EXT-12 | PASS | as written | agent | 2026-11-23 |

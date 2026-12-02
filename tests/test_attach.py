@@ -60,6 +60,7 @@ class AttachTests(unittest.TestCase):
             with self.assertRaises(ViwoError) as err:
                 attach(off, AttachRequest(self.unity, self.ws, "g-exe", tool, confirm=True))
             self.assertEqual(err.exception.code, "refused", tool)
+            self.assertEqual(err.exception.message, "the dynamic arm is off")  # as dump says it
         rt = self._rt("capture")  # no analysis needed
         self.assertEqual([t["id"] for t in attach_for(rt, "native_binary")], list(TOOLS))
         static = {h["id"] for h in handoffs_for(self._rt("analysis, capture"), "native_binary")}
@@ -67,6 +68,7 @@ class AttachTests(unittest.TestCase):
         with self.assertRaises(ViwoError) as err:  # not confirmed for this game yet
             attach(rt, AttachRequest(self.unity, self.ws, "g-exe"))
         self.assertEqual(err.exception.code, "needs_decision")
+        self.assertEqual(err.exception.message, "confirm before attaching")
         before = tree_hashes(self.unity)
         launched, real = [], rt.os.process.launch
         rt.os.process.launch = lambda argv, *a, **k: (

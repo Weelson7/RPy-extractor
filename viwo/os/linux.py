@@ -146,6 +146,8 @@ class LinuxOS(HostOS):
 
     @staticmethod
     def pid_alive(pid: int) -> bool:
+        if pid <= 0:  # kill(0) and kill(-n) signal process groups: never one process's id
+            return False
         try:
             os.kill(pid, 0)
         except ProcessLookupError:

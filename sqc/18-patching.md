@@ -32,7 +32,7 @@ Expected:
   `43` new `59`; offset 2016 (RVA `0x13e0`) old `c7` new `90`; `ok: true`.
 - 2: the same results with `written: true`, then `ok: true`, `notCopied: []`, `verified: true`;
   `C:\sqc\_ws\patched` is a full copy with `.viwo-patched\` holding `cd.patch.json`,
-  `cd.diff.txt`, `cd.aob.patch.json` and `cd.patch.report.json`; the game's exe hash unchanged.
+  `cd.diff.txt`, `cd.aob.patch.json` and `cd.report.json`; the game's exe hash unchanged.
 - 3: every status `already`, `verified: true` (the existing copy is patched in place).
 - 4: `viwo: failed: the patch set does not fit this game: chocolate-doom.exe: mismatch (found 43 68
   at 0x7bf39)`, exit 1, `C:\sqc\_ws\bad` not created.

@@ -14,7 +14,7 @@ pre-answered (minimal-prompt rule). The confirmations are kept in `viwo-data\cap
 Steps: `viwo capture C:\sqc\capture\clean --exe C:\sqc\capture\clean\Game.exe --workspace C:\sqc\_ws\cap1 --confirm`
 (the shipped `startup.ini`, `capture` not in features).
 
-Expected: `viwo: refused: runtime capture is off`, hint `add capture to [startup] features in the
+Expected: `viwo: refused: the dynamic arm is off`, hint `add capture to [startup] features in the
 ini (SETTINGS)`; exit 3; `C:\sqc\_ws\cap1` not created.
 
 ## SQC-CAP-02 (P0) Confirmation once; warnings; anti-cheat and online titles are not refused

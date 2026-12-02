@@ -5,7 +5,7 @@ import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from viwo import CONTRACT_VERSION
+from viwo import CONTRACT_VERSION, __version__
 from viwo.contracts.errors import ViwoError
 from viwo.contracts.os import OS
 from viwo.contracts.plugin import EnginePlugin
@@ -75,6 +75,7 @@ class Runtime:
 
     def info(self) -> dict:
         return {
+            "version": __version__,
             "os": self.os.os_id,
             "osName": self.os.display_name,
             "ini": self.config.source,

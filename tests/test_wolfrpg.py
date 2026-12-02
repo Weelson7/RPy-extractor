@@ -97,6 +97,19 @@ class WolfRefusalTests(unittest.TestCase):
         keyed = write_archive({"x.txt": b"q"}, key_bytes("right"))
         with self.assertRaisesRegex(ValueError, "DX"):
             read_archive(keyed, key_bytes("wrong!!"))
+        with tempfile.TemporaryDirectory() as tmp:  # the slot asks for the key, by name
+            path = _write(Path(tmp) / "a.wolf", keyed)
+            none = WolfUnarchiver().extract(path, Path(tmp) / "o", ctx())
+            self.assertEqual(none.kind, OutcomeKind.NEEDS_KEY)
+            self.assertIn("decryption_key", none.error)
+            other = WolfUnarchiver().extract(path, Path(tmp) / "o", ctx("wrong!!"))
+            self.assertEqual(other.kind, OutcomeKind.NEEDS_KEY)
+            self.assertIn("does not open", other.error)
+            self.assertNotIn("wrong!!", other.error)  # a key is never echoed
+            good_path = _write(Path(tmp) / "b.wolf", bytes(wrong))  # a real fault stays a failure
+            self.assertEqual(
+                WolfUnarchiver().extract(good_path, Path(tmp) / "o", ctx()).kind, OutcomeKind.FAILED
+            )
 
 
 class WolfPackTests(unittest.TestCase):

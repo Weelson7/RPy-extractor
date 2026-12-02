@@ -32,6 +32,8 @@ FAKE_TOOL = """#!{python}
 import sys
 from pathlib import Path
 args = sys.argv[1:]
+if "add" in args:  # the packer's call: this stand-in only extracts, and says so
+    sys.exit("stand-in tool: extract only (pack with the real GodotPckTool)")
 opt = lambda name: next((a.split("=", 1)[1] for a in args if a.startswith(name + "=")), None)
 pck = opt("--extract") or args[args.index("--pack") + 1]
 out = opt("--output") or args[args.index("--output") + 1]

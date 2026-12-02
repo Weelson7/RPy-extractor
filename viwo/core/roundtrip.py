@@ -108,10 +108,11 @@ def prepare_copy(rt, game: Path, target: Path, sink=None, stage="copy", reuse=Fa
     if reuse and (target / MARKER).is_dir():
         return []
     rt.temp_root.mkdir(parents=True, exist_ok=True)
-    tell(sink, f"Copying the game to {target}", stage)
     if target.exists() and any(p.name != ws.METADATA_DIR for p in target.iterdir()):
         if not (target / MARKER).is_dir():
             raise ViwoError("refused", f"{target} is not empty and is not a ViWo patched copy")
+    tell(sink, f"Copying the game to {target}", stage)  # said once nothing refuses the target
+    if target.exists():
         for entry in target.iterdir():  # the lock file (.extraction_metadata) stays
             if entry.name != ws.METADATA_DIR:
                 shutil.rmtree(entry) if entry.is_dir() else entry.unlink()

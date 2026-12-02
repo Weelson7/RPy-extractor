@@ -69,6 +69,28 @@ def key_opens(path: Path, info: PakInfo, key: bytes) -> bool:
     return bool(text) and all(32 <= b < 127 for b in text.rstrip(b"\0")) and b"/" in text
 
 
+def _locked(archive: Path, text: str) -> bool:
+    """Whether a tool's failure means a missing key. The tools add "possibly missing --aes-key?"
+    to any container they cannot read, so that guess counts only when the pak's own footer says
+    its index is encrypted (or there is no footer to ask: IoStore); "encrypted" always counts."""
+    said = text.lower()
+    if "encrypt" in said:
+        return True
+    try:
+        info = pak_info(archive) if archive.suffix.lower() == ".pak" else None
+    except OSError:
+        info = None
+    return "aes" in said and (info is None or info.encrypted_index)
+
+
+def _tail(text: str, limit: int = 300) -> str:
+    """The end of a tool's message, cut at a word, never inside one."""
+    if len(text) <= limit:
+        return text
+    cut = text[-limit:]
+    return cut[cut.find(" ") + 1 :] if " " in cut[:60] else cut
+
+
 class _UnrealCli(Unarchiver):
     spec: DependencySpec
     owner, isolation = "unreal", "subprocess"
@@ -103,9 +125,8 @@ class _UnrealCli(Unarchiver):
                 shutil.rmtree(source, ignore_errors=True)
         text = masked((result.stderr or result.stdout).strip(), key)
         if not result.ok:
-            locked = "aes" in text.lower() or "encrypt" in text.lower()
-            kind = OutcomeKind.NEEDS_KEY if locked else OutcomeKind.FAILED
-            return Outcome(kind, error=text[-300:] or f"exit {result.returncode}")
+            kind = OutcomeKind.NEEDS_KEY if _locked(archive, text) else OutcomeKind.FAILED
+            return Outcome(kind, error=_tail(text) or f"exit {result.returncode}")
         return Outcome(OutcomeKind.OK, count_files(dest))
 
 

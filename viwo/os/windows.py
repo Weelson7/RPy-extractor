@@ -241,6 +241,8 @@ class WindowsOS(HostOS):
     def pid_alive(pid: int) -> bool:
         import ctypes  # os.kill(pid, 0) would TERMINATE the process on Windows
 
+        if pid <= 0:  # 0 is the idle process, never one a record means
+            return False
         kernel = ctypes.windll.kernel32
         handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:

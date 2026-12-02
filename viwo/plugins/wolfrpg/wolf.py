@@ -43,6 +43,11 @@ def unkey(data: bytes, key: bytes) -> bytes:
     return bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
 
 
+class NoSignature(ValueError):
+    """The header does not read as `DX`: a keyed archive read with no key or another key, or a
+    file that is no DXArchive. Which of the two cannot be told from the bytes."""
+
+
 class Entry:
     __slots__ = ("path", "offset", "size", "pressed")
 
@@ -58,7 +63,7 @@ def _header(blob: bytes) -> tuple[int, int, int, int, int]:
         "<HHIIIIII", blob, 0
     )
     if magic != MAGIC:
-        raise ValueError("not a Wolf RPG / DXArchive file (no DX signature)")
+        raise NoSignature("not a Wolf RPG / DXArchive file (no DX signature)")
     if version != VERSION:
         raise ValueError(f"DXArchive version {version}: only version 6 is read")
     if HEADER + head_size > len(blob) or data_start > len(blob):

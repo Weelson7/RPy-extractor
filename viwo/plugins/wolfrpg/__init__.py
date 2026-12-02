@@ -15,7 +15,7 @@ from viwo.contracts.plugin import EnginePlugin, GameProbe, PluginManifest, Plugi
 from viwo.contracts.slots import Packer, SlotDefinition, Unarchiver
 from viwo.contracts.types import DetectionResult, Outcome, OutcomeKind
 
-from .wolf import MAGIC, NONE, key_bytes, read_archive
+from .wolf import MAGIC, NONE, NoSignature, key_bytes, read_archive
 from .wolf_pack import write_archive
 
 MANIFEST = PluginManifest(
@@ -39,6 +39,12 @@ SLOTS = (
     ),
     SlotDefinition("pack.wolf", "pack", "wolfrpg", "wolf-writer"),
 )
+KEYED = {  # by "a key was given": the header check is what verifies a key (D18)
+    False: "no DX signature: a keyed archive (give its key, option decryption_key), "
+    "or not a Wolf RPG / DXArchive file",
+    True: "the key does not open this archive (its header does not read as DX with it), "
+    "or it is not a Wolf RPG / DXArchive file",
+}
 MARKERS = ("data.wolf", "basicdata.wolf", "gurugurusmf4.dll")
 
 
@@ -53,6 +59,8 @@ class WolfUnarchiver(Unarchiver):
     def extract(self, archive: Path, dest: Path, ctx) -> Outcome:
         try:
             body, entries = read_archive(archive.read_bytes(), _key(ctx))
+        except NoSignature:
+            return Outcome(OutcomeKind.NEEDS_KEY, error=KEYED[bool(_key(ctx))])
         except (OSError, ValueError, struct.error) as exc:
             return Outcome(OutcomeKind.FAILED, error=str(exc))
         names, written, packed = ws.Names(dest), 0, 0

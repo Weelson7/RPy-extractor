@@ -64,7 +64,7 @@ def attach(rt, req: AttachRequest) -> dict:
     choice = req.tool or next(iter(tools), "")
     if choice not in tools:
         raise ViwoError("unavailable", f"no attach tool {choice!r} for {target.kind} targets")
-    warnings = check(rt, req.game, req.confirm, sensitive_plugins(rt, req.game))
+    warnings = check(rt, req.game, req.confirm, sensitive_plugins(rt, req.game), "attaching")
     ctx = core_context(rt, "attach", req.game, rt.temp_root)
     ctx.staging = workspace / ".runtime" / choice / target.key
     if tools[choice]["slot"] == "attach.debug":

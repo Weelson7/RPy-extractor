@@ -4,6 +4,30 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.41.1 (2026-12-02)
+Docs, release and the smaller findings (`todo.md` A5, A6, B).
+- **The release notes carry the version** (SQC-REL-04): `tools/version.py` bumps the heading of
+  `docs/release-notes.md` with `pyproject.toml` and `viwo/__init__.py`, and `verify` refuses a
+  mismatch; it read 1.6.0. `viwo info` prints the version.
+- **A patch set's report is `<set>.report.json`**, as doc 18.8 says (it was written as
+  `<set>.patch.report.json`).
+- Docs brought in line with the code: what `--carve all` covers (doc 3.1), `/api/search` among the
+  recorded routes (doc 19.3), the profiler's rate (doc 11.7).
+- **A pak the tool cannot read is a plain failure**, not `needs_key`: the tools add "possibly
+  missing --aes-key?" to anything unreadable, so that guess counts only when the pak's own footer
+  says its index is encrypted. A tool's message is cut at a word, never inside one.
+- **A keyed Wolf RPG archive asks for its key** (`needs_key`, naming the option) instead of "not a
+  Wolf RPG / DXArchive file"; a wrong key says it does not open the archive, and is never echoed.
+- Console wording: a run whose stages all took under a second ends `Time: 0 s`; counts read
+  `Collected 4,100 file(s)`; `viwo attach` says `the dynamic arm is off` and `confirm before
+  attaching`, as the other dynamic commands do; `Copying the game to ...` is said only once the
+  target is accepted; a tool's line breaks no longer split a fallback message.
+- The stand-in tools of the test fixtures say that they only extract when a packer calls them.
+- **A process id of 0 or below is never "alive"** (`viwo/os`): on Linux `kill(0, 0)` signals the
+  caller's own group, so a QEMU session whose record held no pid answered `busy` instead of
+  "exited" (`tests/test_isolation_tiers.py` failed there).
+- Budget comments: the four `NEXT` labels of 1.29 name their version.
+
 ## 1.41.0 (2026-12-02)
 Ten things that did not work (`todo.md` A2), each reproduced first where it could be.
 - **Android signing with your own keystore** (SQC-RT-16). `keystore` and `key_alias` may sit in

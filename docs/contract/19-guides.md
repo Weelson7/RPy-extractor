@@ -138,7 +138,7 @@ start, title, game}`),
 then `pause`, `continue`, `note {title, text}` (adds a step you do: what you did in a child
 tool), `stop` (saves) or `discard`; `GET /api/recording` -> `{recording: {title, game, paused,
 steps} | null}`. While it runs and is not paused, every action route that answers success adds
-a step: extract, survey, repack, patch, mod, capture, analysis run, cleanup plan/apply/undo and
+a step: extract, survey, search, repack, patch, mod, capture, analysis run, cleanup plan/apply/undo and
 the runtime kinds (dump, trace, hook, profile, agent, record), as `{title, do, with, expect}` with the
 same parameters the route got. Whether an action is recorded is decided when it starts (a
 pause or stop meanwhile does not drop or add it); `stop` is refused (`busy`) while a recorded

@@ -88,20 +88,20 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
   ends it` though it closes the guest by itself (`session.py` 94).
 
 ### A5. Docs and release
-- [ ] `docs/contract/18-round-trip.md` 192 names the report `<set>.report.json`; the file is
+- [x] (1.41.1) `docs/contract/18-round-trip.md` 192 names the report `<set>.report.json`; the file is
   `<name>.patch.report.json`.
-- [ ] `docs/contract/19-guides.md` 141-143 lists the recorded routes without `/api/search`
+- [x] (1.41.1) `docs/contract/19-guides.md` 141-143 lists the recorded routes without `/api/search`
   (`viwo/api/recording.py` 26 records it).
 - [x] (1.41.0) Doc 11.7 says the profiler samples "about every millisecond"; it does not (SQC-DYN-09).
-- [ ] **SQC-REL-04 — `docs/release-notes.md` still says 1.6.0**; `viwo info` prints no version.
-- [ ] Doc 03 line 15 on `--carve all` does not match `core/pipeline/carving.py` 47-55.
+- [x] (1.41.1) **SQC-REL-04 — `docs/release-notes.md` still says 1.6.0**; `viwo info` prints no version.
+- [x] (1.41.1) Doc 03 line 15 on `--carve all` does not match `core/pipeline/carving.py` 47-55.
 
 ### A6. Smaller, seen on the way (no failing check of their own)
-- [ ] Real repak on an unreadable, unencrypted pak is reported as `needs_key`, and the message
+- [x] (1.41.1) Real repak on an unreadable, unencrypted pak is reported as `needs_key`, and the message
   starts mid-word (`agic of 0x0 instead of ...`).
-- [ ] A Wolf RPG keyed archive with no or a wrong key reads "not a Wolf RPG / DXArchive file"
+- [x] (1.41.1) A Wolf RPG keyed archive with no or a wrong key reads "not a Wolf RPG / DXArchive file"
   instead of `needs_key` (`plugins/wolfrpg/wolf.py` 61).
-- [ ] The fake GodotPckTool and repak of `tests/test_godot.py` / `tests/test_unreal.py` fail on
+- [x] (1.41.1) The fake GodotPckTool and repak of `tests/test_godot.py` / `tests/test_unreal.py` fail on
   the packers' arguments (`'--output' is not in list`).
 - [ ] Console: a trailing `Time: 1 s: ` with nothing after it; a refused repack target still
   prints `Copying the game to <target>` first; a line break before `; used ffmpeg-decode`; the
@@ -117,9 +117,10 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
 - [ ] `Test-games/` holds only Freedoom and Chocolate Doom; Burning Snow and the Godot "MAD
   game" are gone (no recorded source), so the checks that need them are NOT RUN.
 
-## B. Still to write
-- On Linux a recorded pid of 0 counts as alive, so a gone QEMU session answers `busy` instead of
-  "exited" (`core/isolation/qemu.py`, `reattach`; `tests/test_isolation_tiers.py` fails there).
+## B. Mine
+- [x] (1.41.1) On Linux a recorded pid of 0 counted as alive, so a gone QEMU session answered
+  `busy` instead of "exited": a process id of 0 or below is never alive (`viwo/os`).
+- [ ] Rerun the suite on Linux (WSL, Python 3.10) and bring HANDOFF's Linux section up to date.
 
 ## C. Capability gaps parked earlier (2026-11-19)
 

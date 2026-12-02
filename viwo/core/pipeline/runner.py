@@ -183,7 +183,7 @@ def _collect(run: Run, workspace: Path, sources, skip: set[str]):
     selected = run.request.selected_exts
     collected = collect(sources, workspace, widened(run, selected), skip, run.cancel, say)
     groups = len(collected.by_ext)
-    run.log(f"Collected {collected.collected} file(s) into {groups} group(s)", "collect")
+    run.log(f"Collected {collected.collected:,} file(s) into {groups} group(s)", "collect")
     from ..decode import decode_all
 
     decode_all(run, workspace, collected)  # viewable copies of game media join the report
@@ -237,5 +237,6 @@ def _report(run: Run, workspace: Path, result: ExtractionResult, provenance: lis
     run.log(f"Run record: {record_path.relative_to(workspace)} ({meta.name})", "report")
     spent = sorted(((s, t) for s, t in run.took.items() if s and t >= 1), key=lambda i: -i[1])
     total = clock(sum(run.took.values()))
-    run.log(f"Time: {total}: " + ", ".join(f"{s} {clock(t)}" for s, t in spent), "report")
+    stages = ": " + ", ".join(f"{s} {clock(t)}" for s, t in spent) if spent else ""
+    run.log(f"Time: {total}{stages}", "report")  # stages under a second are not listed
     return replace(result, run_record=str(record_path), logs=tuple(run.logs))

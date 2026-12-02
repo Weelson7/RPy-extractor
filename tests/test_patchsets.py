@@ -99,6 +99,7 @@ class PeAsmTests(unittest.TestCase):
             marker = root / "copy" / MARKER
             self.assertIn("0x210: 74 05 90 -> eb 0e 90", (marker / "asm.diff.txt").read_text())
             aob = json.loads((marker / "asm.aob.patch.json").read_text())
+            self.assertTrue((marker / "asm.report.json").is_file())  # <set>.report.json (doc 18.8)
             self.assertEqual(len(aob["patches"]), 1)
             (root / "aob.patch.json").write_text(json.dumps(aob))
             again = patchsets.plan(game, patchsets.load(root / "aob.patch.json"))["results"][0]

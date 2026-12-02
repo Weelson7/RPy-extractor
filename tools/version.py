@@ -19,9 +19,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+NOTES = ROOT / "docs" / "release-notes.md"
 FILES = {
     ROOT / "pyproject.toml": re.compile(r'^(version = ")(\d+\.\d+\.\d+)(")', re.M),
     ROOT / "viwo" / "__init__.py": re.compile(r'^(__version__ = ")(\d+\.\d+\.\d+)(")', re.M),
+    # the release's body (release.yml): its heading names the version being shipped
+    NOTES: re.compile(r"^(## ViWo \(Vidya Wormhole\) )(\d+\.\d+\.\d+)()$", re.M),
 }
 CHECKS = (
     [sys.executable, "-m", "ruff", "format", "viwo", "tests", "tools", "packaging"],
@@ -77,6 +80,8 @@ def verify() -> None:
     version, init = current(), read(ROOT / "viwo" / "__init__.py")
     if version != init:
         sys.exit(f"version: pyproject.toml says {version}, viwo/__init__.py says {init}")
+    if (notes := read(NOTES)) != version:
+        sys.exit(f"version: pyproject.toml says {version}, docs/release-notes.md says {notes}")
     tag = latest_tag()
     if tag and tuple(map(int, version.split("."))) <= tuple(map(int, tag[1:].split("."))):
         sys.exit(

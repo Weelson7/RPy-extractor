@@ -181,6 +181,9 @@ class HostTests(unittest.TestCase):
         for effect, alive in ((None, True), (ProcessLookupError, False), (PermissionError, True)):
             with mock.patch.object(linux.os, "kill", side_effect=effect):
                 self.assertEqual(linux.LinuxOS.pid_alive(4), alive)
+        with mock.patch.object(linux.os, "kill") as kill:  # 0 would signal this process's group
+            self.assertFalse(linux.LinuxOS.pid_alive(0) or linux.LinuxOS.pid_alive(-3))
+        kill.assert_not_called()
         proc = mock.Mock(pid=5)
         kill9 = mock.patch.object(linux.signal, "SIGKILL", 9, create=True)  # absent on Windows
         kill9.start()

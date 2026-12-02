@@ -64,6 +64,8 @@ FAKE = """#!{python}
 import sys
 from pathlib import Path
 args = sys.argv[1:]
+if "pack" in args[:3]:  # the packer's call: this stand-in only extracts, and says so
+    sys.exit("stand-in tool: extract only (pack with the real repak)")
 key = args[args.index("--aes-key") + 1] if "--aes-key" in args else ""
 src = Path(args[-1] if "{tool}" == "repak" else args[-2])
 out = Path(args[args.index("--output") + 1] if "{tool}" == "repak" else args[-1])
@@ -190,6 +192,20 @@ class PakPropertyTests(unittest.TestCase):
                 out = RepakCli().extract(pak, root / "o", ctx)
                 self.assertEqual(out.kind, kind, said)
                 self.assertNotIn(hexkey, out.error.lower())  # never shown back
+            # the tools guess "missing --aes-key?" at anything unreadable: a guess, unless the
+            # pak's own footer says its index is encrypted
+            guess = "error: " * 60 + "found magic of 0x0 (possibly missing --aes-key?)"
+            run = lambda argv, **k: SimpleNamespace(  # noqa: E731
+                ok=False, stderr=guess, stdout="", returncode=1
+            )
+            plain = make_pak(root / "plain.pak")
+            out = RepakCli().extract(plain, root / "o", _ctx(root, run))
+            self.assertEqual(out.kind, OutcomeKind.FAILED)
+            self.assertEqual(out.error.split(" ")[0], "error:", out.error)  # cut at a word
+            self.assertLessEqual(len(out.error), 300)
+            keyed = _ctx(root, run)
+            keyed.options = {"aes_key": "0x" + hexkey}
+            self.assertEqual(RepakCli().extract(pak, root / "o", keyed).kind.value, "needs_key")
             self.assertEqual(RetocLegacy().argv(Path("g.utoc"), Path("d"))[0], "to-legacy")
             self.assertEqual(RetocUnpack().argv(Path("g.utoc"), Path("d"))[0], "unpack")
 

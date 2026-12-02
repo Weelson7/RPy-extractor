@@ -93,19 +93,20 @@ def remember(rt, game: Path) -> None:
     write_atomic(path, json.dumps(games, indent=2))
 
 
-def check(rt, game: Path, confirmed: bool, sensitive: list[str]) -> list[str]:
-    """Raise only when capture is switched off or not yet confirmed for this game; otherwise
-    return the warnings. A confirmation given once is remembered for that game folder."""
+def check(rt, game: Path, confirmed: bool, sensitive: list[str], doing="capturing") -> list[str]:
+    """Raise only when the dynamic arm is switched off or not yet confirmed for this game;
+    otherwise return the warnings. A confirmation given once is remembered for that game folder.
+    `doing` names what is about to happen (capturing, attaching) in the question."""
     from ..context import require
 
-    require(rt, "capture", "runtime capture")
+    require(rt, "capture", "the dynamic arm")
     warnings = warnings_for(game, sensitive, rt)
     if confirmed:
         remember(rt, game)
     elif str(game.resolve()) not in confirmed_games(rt):
         raise ViwoError(
             "needs_decision",
-            "confirm before capturing",
+            f"confirm before {doing}",
             hint=CONFIRMATION + "; " + "; ".join(warnings),
         )
     return warnings + [
